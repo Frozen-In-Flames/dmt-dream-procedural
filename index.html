@@ -3,11 +3,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>DMT Dream Procedural</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%236b4fd8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261228d"></head>
+<link rel="stylesheet" href="styles.css?v=20261228e"></head>
 <body>
 <header>
   <h1>DMT Dream Procedural</h1>
-  <p class="sub">An original procedural dream emulator. Zero assets: seed in, surreal world out. There is no objective. Walk, notice, and touch anything — a wall, a creature, a threshold — to link somewhere impossible.</p>
+  <p class="sub">An original procedural dream emulator. Zero assets: seed in, surreal world out. The objective is perception itself: notice and link to deepen it. Walk, notice, and touch anything — a wall, a creature, a threshold — to link somewhere impossible.</p>
 </header>
 <main>
   <div class="stage">
@@ -15,6 +15,7 @@
     <div id="boot">Entering the dream…</div>
     <div id="joystick" aria-label="Move joystick"><div id="knob"></div></div>
     <button id="runBtn" aria-label="Run">RUN</button>
+    <div id="chapterBadge" aria-live="polite"></div>
   </div>
   <aside>
     <h2 id="sceneName"></h2>
@@ -38,8 +39,20 @@
     <label>Quality <select id="quality"><option value="auto">Auto</option><option value="rk3588">RK3588 baseline</option><option value="ryzen-mini">Ryzen mini-PC</option></select></label>
     <span id="hud"></span>
   </div>
+  <div class="controls access" aria-label="Accessibility">
+    <button id="calm" aria-pressed="false">Calm mode: off</button>
+    <label>Reduce effects <input id="reduceEffects" type="range" min="0" max="100" value="0" aria-label="Reduce effects percent"></label>
+    <label><input id="reduceFlashing" type="checkbox"> Reduce flashing</label>
+    <label><input id="reduceMotion" type="checkbox"> Reduce motion</label>
+  </div>
   <p class="keys">Move W A S D · drag to look · Shift run · ← → turn · R look behind · F notice/scan · mobile: left joystick + drag right side to look · Artistic dream simulation only.</p>
   <p id="interlude" hidden></p>
+</section>
+<section class="perception-wrap" id="perception">
+  <h2>Perception</h2>
+  <p class="aql-sub">Twenty psychological effects as mechanics, not decoration: geometry, space, time, ego, entities, identity, emotion, sound. Noticing and linking deepen perception through five frameworks and five chapters. Reduce effects, flashing, or motion any time above; calm mode does all three.</p>
+  <p id="perceptionNow"></p>
+  <div id="effectsGrid"></div>
 </section>
 <section class="aql-wrap" id="aql">
   <h2>AQL dream map</h2>
@@ -69,8 +82,9 @@
     if (el) el.innerHTML = 'The dream did not start. <a href="' + location.pathname + '?fresh=' + Date.now() + '">Tap to reload it fresh</a>';
   }, 6000);
 </script>
-<script src="src/engine.js?v=20261228d"></script>
-<script src="src/quality.js?v=20261228d"></script>
-<script src="src/aql-map.js?v=20261228d"></script>
-<script src="src/app.js?v=20261228d"></script>
+<script src="src/engine.js?v=20261228e"></script>
+<script src="src/quality.js?v=20261228e"></script>
+<script src="src/aql-map.js?v=20261228e"></script>
+<script src="src/perception.js?v=20261228e"></script>
+<script src="src/app.js?v=20261228e"></script>
 </body></html>

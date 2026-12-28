@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DMT Dream Procedural</title>
+<link rel="stylesheet" href="styles.css"></head>
+<body>
+<header>
+  <h1>DMT Dream Procedural</h1>
+  <p class="sub">An original procedural dream emulator. Zero assets: seed in, surreal world out. Touch an entity to link deeper.</p>
+  <div class="controls">
+    <label>Seed <input id="seed" value="frozen-in-flames"></label>
+    <button id="wake">Wake / restart dream</button>
+    <button id="nextDay">Next day</button>
+    <span id="hud"></span>
+  </div>
+  <p class="keys">Move: W A S D / arrows &nbsp;·&nbsp; Touch entity: walk into it or tap it &nbsp;·&nbsp; Artistic dream simulation only.</p>
+</header>
+<main>
+  <canvas id="dream" width="960" height="540" aria-label="Procedural dream world"></canvas>
+  <aside>
+    <h2 id="sceneName"></h2>
+    <p id="diaryNow"></p>
+    <h3>Dream graph</h3>
+    <canvas id="graph" width="300" height="300" aria-label="Diary graph: lucidity and valence"></canvas>
+    <p class="axes">x: heavy → bright &nbsp;·&nbsp; y: still → vivid</p>
+    <h3>Diary</h3>
+    <ol id="diary"></ol>
+    <p id="stats"></p>
+  </aside>
+</main>
+<script src="src/engine.js"></script>
+<script src="src/app.js"></script>
+</body></html>

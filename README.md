@@ -22,7 +22,7 @@ Open `index.html`, or serve the folder with any static server. Move with W A S D
 ## Test
 
 ```sh
-node --test "tests/*.test.js"
+node --test tests/*.test.js
 ```
 
 Tests prove determinism, procedural completeness, entity linking, diary graph round-trip, op-log replay, and biome variety across seeds.

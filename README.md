@@ -57,6 +57,14 @@ Auto tier detection, dynamic-resolution governor, Quality selector,
 On-device RK3588/Ryzen performance is UNVERIFIED until a bench run on
 real hardware.
 
+Real-iPhone play is verified: Aries played the live build on his own
+iPhone and sent gameplay video on Dec 28, 2026, reaching chapters
+1-5 in play. That video also exposed a phone HUD overlap (status
+wrapping under RUN, joystick over status text, hint clipped at the
+bottom edge); the HUD now sits in the clear column between the
+joystick and the RUN/quick-action column with safe-area insets on
+all sides. RK3588/Ryzen hardware remains unverified.
+
 ## Limits
 
 Artistic dream simulation only. All names, places, entities, text, sound patterns, and geometry are original and generated; no third-party assets, characters, or text are used. Rendering is a dependency-free first-person canvas projection, not a full 3D engine session.

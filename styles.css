@@ -11,9 +11,9 @@ main{display:flex;gap:18px;flex-wrap:wrap;padding:12px 20px 8px;order:1}
 #boot{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;font-size:20px;color:#efe9ff;background:rgba(11,6,24,.72);border-radius:14px;pointer-events:none}
 #boot a{color:#ffd166;pointer-events:auto}
 #boot[hidden]{display:none}
-#joystick{position:absolute;left:18px;bottom:18px;width:112px;height:112px;border-radius:50%;border:2px solid rgba(183,156,255,.7);background:rgba(20,11,44,.45);touch-action:none;display:none}
+#joystick{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));width:112px;height:112px;border-radius:50%;border:2px solid rgba(183,156,255,.7);background:rgba(20,11,44,.45);touch-action:none;display:none}
 #knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(183,156,255,.85)}
-#runBtn{position:absolute;right:18px;bottom:34px;border-radius:50%;width:74px;height:74px;display:none;touch-action:none}
+#runBtn{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(34px + env(safe-area-inset-bottom));border-radius:50%;width:74px;height:74px;display:none;touch-action:none}
 @media (pointer:coarse){#joystick,#runBtn{display:block}}
 aside{flex:1 1 300px;max-width:380px}aside h2{margin-top:0}#graph{background:#140b2c;border:1px solid #46307e;border-radius:12px;max-width:100%}
 .aql-wrap{order:3;padding:10px 20px 26px}
@@ -38,8 +38,8 @@ aside{flex:1 1 300px;max-width:380px}aside h2{margin-top:0}#graph{background:#14
   .controls-wrap{order:2;padding:4px 14px 20px}
   .stage{flex:1 1 100%;max-width:none}
   #hud{font-size:13px}
-  #joystick{width:96px;height:96px;left:12px;bottom:12px}
-  #runBtn{width:64px;height:64px;right:12px;bottom:24px}
+  #joystick{width:96px;height:96px;left:calc(12px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom))}
+  #runBtn{width:64px;height:64px;right:calc(12px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom))}
   aside{flex:1 1 100%;max-width:none}
   .aql-wrap{padding:8px 10px 22px}
   .aql-mapbox,.aql-side{flex:1 1 100%;max-width:none}
@@ -74,12 +74,12 @@ main{display:block;padding:0}
 body.inspect-open .stage{height:72dvh}
 #dream{width:100%;height:100%;border:0;border-radius:0}
 #boot{border-radius:0}
-.game-title{position:absolute;top:calc(10px + env(safe-area-inset-top));left:14px;pointer-events:none;text-shadow:0 2px 14px #000;max-width:min(70vw,520px)}
+.game-title{position:absolute;top:calc(10px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));pointer-events:none;text-shadow:0 2px 14px #000;max-width:min(70vw,520px)}
 .game-title h1{font-size:21px;letter-spacing:.03em}
 .game-title .sub{margin:2px 0 0;font-size:13px;font-style:italic;color:#ffd166;opacity:.95}
-#chapterBadge{top:calc(66px + env(safe-area-inset-top));left:14px}
-#inspectBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;min-height:44px;padding:10px 16px;background:rgba(20,11,44,.72);border-radius:999px;z-index:5}
-.quick-actions{position:absolute;right:12px;bottom:calc(108px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;z-index:5}
+#chapterBadge{top:calc(66px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left))}
+#inspectBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));min-height:44px;padding:10px 16px;background:rgba(20,11,44,.72);border-radius:999px;z-index:5}
+.quick-actions{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(108px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;z-index:5}
 .quick-actions button{min-height:44px;min-width:96px;background:rgba(20,11,44,.72);border-radius:999px}
 #interlude{position:absolute;left:50%;top:21%;transform:translateX(-50%);max-width:86%;margin:0;padding:10px 16px;background:rgba(20,11,44,.78);border:1px solid rgba(255,209,102,.55);border-radius:14px;text-align:center;pointer-events:none;z-index:4}
 .game-hud{position:absolute;left:14px;right:14px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center;pointer-events:none;text-shadow:0 1px 10px #000;z-index:4}
@@ -93,10 +93,13 @@ body.inspect-open .controls-wrap{padding-top:16px}
   .game-title h1{font-size:17px}
   .game-title .sub{font-size:12px}
   #chapterBadge{top:calc(58px + env(safe-area-inset-top));font-size:12px}
-  .quick-actions{bottom:calc(104px + env(safe-area-inset-bottom));right:10px}
+  .quick-actions{bottom:calc(104px + env(safe-area-inset-bottom));right:calc(10px + env(safe-area-inset-right))}
   .quick-actions button{min-width:88px}
-  #hud{font-size:12px}
-  .game-hud .hint{font-size:11px;max-width:62vw}
-  .game-hud{align-items:flex-start;text-align:left;left:12px}
+  /* HUD lives in the clear column between the joystick (left, ends
+     108px) and the RUN/quick-action column (right, 98px wide), so
+     status and hint never slide under either control. */
+  .game-hud{left:calc(116px + env(safe-area-inset-left));right:calc(106px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));align-items:center;text-align:center}
+  #hud{font-size:11px;line-height:1.3;border-radius:14px;padding:5px 9px}
+  .game-hud .hint{font-size:11px;line-height:1.3;max-width:100%}
 }
 .effect .trigger{color:#ffd166;font-style:italic}

@@ -2,6 +2,7 @@
 const { generateScene, linkThrough, DiaryGraph, stepPlayer, collide, entityPositionsAt, scanTarget } = window.DMTDream;
 const Q = window.QualityBaselines;
 const Perc = window.Perception;
+const House = window.DreamHouse;
 // Perception progression + accessibility. Settings persist; the OS
 // reduced-motion preference is the default, never overridden silently.
 let percState = Perc.createState();
@@ -9,9 +10,24 @@ let access = { calm: false, reduceEffects: 0, reduceFlashing: false,
   reduceMotion: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
 try { const saved = JSON.parse(localStorage.getItem('dmt-access') || 'null'); if (saved) access = { ...access, ...saved }; } catch (e) {}
 let perc = null, ghostForms = [], notePulse = { alpha: 0, hue: 280 };
+// The house: dread-beauty interior layer over the dream-link engine.
+// Behind-you mutations are seeded ops in house.opLog, replayable
+// exactly from the initial house (seed + parameter sheet + op log).
+let house = null, inHouse = false, houseFrame = null, mutationTimer = 0, houseNotice = '';
+function refreshHouseFrame() {
+  houseFrame = house ? House.houseFrameParams(house, perc, { ...access, notices: percState.notices }) : null;
+}
 function refreshPerception() { perc = Perc.frameParams(percState, scene, access, t); }
 function saveAccess() { try { localStorage.setItem('dmt-access', JSON.stringify(access)); } catch (e) {} }
 const params = new URLSearchParams(location.search);
+const debugMode = params.has('debug') || params.has('bench');
+// Shareable parameter sheet: ?seed=, ?valence=, ?lucidity= pin the
+// dream axes so the same house can be shared as dread or as wonder.
+const axesOverride = (params.has('valence') || params.has('lucidity')) ? {
+  valence: Math.max(-1, Math.min(1, Number(params.get('valence')) || 0)),
+  lucidity: Math.max(-1, Math.min(1, Number(params.get('lucidity')) || 0)),
+} : null;
+if (params.get('seed')) document.getElementById('seed').value = params.get('seed');
 let quality = Q.detectTier(Q.probeSignals(params.get('quality') || undefined));
 let governor = new Q.ScaleGovernor(quality.tier);
 let drawCount = 0, benchFrames = 0, benchMs = 0;
@@ -28,14 +44,22 @@ let linkCooldown = 0, lastTs = 0, fps = 60, audio = null, soundOn = false, noteT
 const joy = { active: false, x: 0, y: 0, id: null };
 const look = { active: false, lx: 0, ly: 0, id: null };
 
+function enterScene(nextScene, isStart = false) {
+  scene = nextScene;
+  if (axesOverride) scene = { ...scene, axes: { ...axesOverride } };
+  refreshPerception();
+  inHouse = House.shouldEnterHouse(scene, isStart);
+  house = inHouse ? House.generateHouse(scene.seed, scene.day, scene.linkIndex, scene) : null;
+  mutationTimer = 3.2; houseNotice = '';
+  refreshHouseFrame();
+}
 function start(seed, day = 1, keepGraph = false) {
   if (day > 1) percState = Perc.record(percState, 'nextDay');
-  scene = generateScene(seed, day, 0);
-  refreshPerception();
+  enterScene(generateScene(seed, day, 0), true);
   if (!keepGraph) graph = new DiaryGraph();
   graph.record(scene);
-  player = { x: 0, z: 14, yaw: 0, pitch: 0 };
-  dreamLeft = scene.dreamSeconds; awake = false; flash = 1; linkCooldown = 0.6; noteIdx = 0;
+  player = { x: 0, z: 14, yaw: 0, pitch: 0.07 };
+  dreamLeft = scene.dreamSeconds; awake = false; flash = 0.35; linkCooldown = 0.6; noteIdx = 0;
   renderPanel();
   if (scene.interlude) showInterlude(scene.interlude.lines);
 }
@@ -46,15 +70,20 @@ function showInterlude(lines) {
 }
 function doLink(hit) {
   const label = hit.label || hit.kind;
-  ghostForms = scene.forms.slice(0, 14); // familiarity: echoes follow you
+  ghostForms = inHouse && house ? house.props.slice(0, 14) : scene.forms.slice(0, 14);
   percState = Perc.record(percState, hit.kind === 'entity' ? 'entity' : 'link');
   refreshPerception();
-  scene = hit.kind === 'boundary'
+  // House targets carry their own link seed; open-dream targets link
+  // through the engine. Either way the next scene is deterministic.
+  const next = hit.kind === 'boundary'
     ? generateScene(scene.seed + '~edge~' + scene.linkIndex, scene.day, scene.linkIndex + 1)
-    : linkThrough(scene, hit.id);
+    : hit.linkSeed
+      ? generateScene(hit.linkSeed, scene.day, scene.linkIndex + 1)
+      : linkThrough(scene, hit.id);
+  enterScene(next);
   graph.record(scene, label);
-  player = { x: 0, z: 14, yaw: player.yaw, pitch: 0 };
-  flash = 1; linkCooldown = 0.8; noteIdx = 0; renderPanel();
+  player = { x: 0, z: 14, yaw: inHouse ? 0 : player.yaw, pitch: inHouse ? 0.07 : 0 };
+  flash = 0.55; linkCooldown = 0.8; noteIdx = 0; renderPanel();
 }
 function wake(reason) {
   if (!awake) { percState = Perc.record(percState, 'wake'); refreshPerception(); }
@@ -62,12 +91,18 @@ function wake(reason) {
   document.getElementById('hud').textContent = `You wake (${reason}). Day ${scene.day} recorded in the diary graph. Next day to dream again.`;
 }
 function renderPanel() {
-  document.getElementById('sceneName').textContent = `Day ${scene.day} · Link ${scene.linkIndex} · ${scene.biome}`;
-  document.getElementById('diaryNow').textContent = scene.diary;
+  const place = inHouse && house
+    ? `${House.roomAt(house, player ? player.z : 14).name} · ${scene.biome}`
+    : scene.biome;
+  document.getElementById('sceneName').textContent = `Day ${scene.day} · Link ${scene.linkIndex} · ${place}`;
+  document.getElementById('diaryNow').textContent = inHouse && house
+    ? `${scene.diary} Inside, the paintings are patient. ${house.mood.question}`
+    : scene.diary;
   const ol = document.getElementById('diary'); ol.innerHTML = '';
   for (const n of graph.nodes.slice(-14)) { const li = document.createElement('li'); li.textContent = (n.via ? `via ${n.via}: ` : '') + n.diary; ol.appendChild(li); }
   const s = graph.stats();
-  document.getElementById('stats').textContent = `${s.scenes} scenes · ${s.links} links · ${s.biomesVisited} places · ${scene.quadrant} · mutation ${Math.round(scene.mutation * 100)}%`;
+  document.getElementById('stats').textContent = `${s.scenes} scenes · ${s.links} links · ${s.biomesVisited} places · ${scene.quadrant} · mutation ${Math.round(scene.mutation * 100)}%`
+    + (inHouse && house ? ` · house mood ${house.mood.name} · ${house.opLog.length} behind-you changes` : '');
   drawGraph();
   renderPerception();
 }
@@ -134,8 +169,11 @@ function toCam(x, y, z) {
   const aspect = cv.width / Math.max(cv.height, 1);
   const f = cv.height * 0.95 * Math.min(1, Math.sqrt(aspect / 1.78));
   const detach = perc ? perc.cameraDetach : 0;
+  // Eye height: y is height above the floor, the eye sits at 1.6, so
+  // floors fall below the horizon and ceilings rise above it.
+  const eye = 1.6 + detach * 0.8;
   return { depth, sx: cv.width / 2 + detach * cv.width * 0.08 + (cx / Math.max(depth, 0.1)) * f,
-    sy: horizon + detach * cv.height * 0.05 - (y / Math.max(depth, 0.1)) * f, f };
+    sy: horizon + detach * cv.height * 0.05 - ((y - eye) / Math.max(depth, 0.1)) * f, f };
 }
 function drawGround() {
   const horizon = cv.height * 0.52 + player.pitch * cv.height * 0.7;
@@ -173,8 +211,10 @@ function drawForm(f) {
   const light = Math.max(18, 62 - base.depth * 0.45);
   ctx.save(); ctx.translate(base.sx, base.sy);
   if (perc && perc.absurdity) ctx.rotate(Math.sin(t * 1.3 + f.phase) * 0.16 * perc.absurdity);
-  ctx.fillStyle = `hsla(${f.hue},85%,${light}%,0.92)`;
-  ctx.strokeStyle = `hsla(${(f.hue + 180) % 360},90%,82%,0.9)`;
+  const propSat = inHouse && houseFrame ? 30 + houseFrame.mood.wonder * 48 : 85;
+  const propLight = inHouse && houseFrame ? light * (0.45 + houseFrame.mood.light * 0.75) : light;
+  ctx.fillStyle = `hsla(${f.hue},${propSat}%,${propLight}%,0.92)`;
+  ctx.strokeStyle = `hsla(${(f.hue + 180) % 360},${propSat}%,82%,0.9)`;
   const hgt = base.sy - top.sy;
   ctx.beginPath();
   if (f.type === 'orb' || f.type === 'petal') ctx.ellipse(0, -hgt / 2, w * 0.42, hgt / 2, 0, 0, 7);
@@ -198,7 +238,7 @@ function drawGate(g) {
   ctx.fillStyle = `hsla(${g.hue},95%,70%,${0.16 + 0.1 * Math.sin(t * 3)})`;
   ctx.fillRect(-w / 2, -hgt, w, hgt); ctx.restore();
 }
-function drawEntity(e) {
+function drawEntity(e, labelDist = 42) {
   const bob = Math.sin(t * 2 + e.x) * 0.35;
   const p = toCam(e.x, e.scale + bob, e.z); if (p.depth < 1 || p.depth > 130) return;
   const s = (e.scale / p.depth) * p.f;
@@ -208,7 +248,7 @@ function drawEntity(e) {
   ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(0, 0, s, 0, 7); ctx.fill();
   ctx.fillStyle = '#120826'; ctx.beginPath();
   ctx.arc(-s * 0.22, -s * 0.1, Math.max(1.5, s * 0.09), 0, 7); ctx.arc(s * 0.22, -s * 0.1, Math.max(1.5, s * 0.09), 0, 7); ctx.fill();
-  if (p.depth < 42) {
+  if (p.depth < labelDist) {
     ctx.fillStyle = '#fff'; ctx.font = `${Math.max(11, Math.min(20, s * 0.3))}px Georgia`; ctx.textAlign = 'center';
     ctx.fillText(`${e.name} · ${e.kind}`, 0, s + 18);
   }
@@ -232,8 +272,22 @@ function playNote(midi) {
   if (perc && perc.synesthesia > 0) notePulse = { alpha: perc.synesthesia, hue: (midi * 30) % 360 };
 }
 
+function roamingEntities() {
+  if (inHouse && house) {
+    // Inhabitants drift the hall deterministically, clamped indoors.
+    return house.entities.map((e) => {
+      const w = e.wander || { speed: 0.7, turn: 0.5, phase: 0 };
+      const a = w.phase + t * w.turn * 0.3;
+      const d = Math.sin(t * w.speed * 0.2 + w.phase) * 2.2;
+      return { ...e,
+        x: Math.max(-5.4, Math.min(5.4, e.x + Math.cos(a) * d)),
+        z: Math.max(house.bounds.minZ + 2.5, Math.min(10, e.z + Math.sin(a) * d)) };
+    });
+  }
+  return entityPositionsAt(scene, t);
+}
 function awareEntities() {
-  const ents = awareEntities();
+  const ents = roamingEntities();
   if (!perc || !perc.entityAwareness) return ents;
   // Autonomous entities notice you first and drift closer to watch.
   return ents.map((e) => {
@@ -242,6 +296,353 @@ function awareEntities() {
     const pull = perc.entityAwareness * 1.6 / d;
     return { ...e, x: e.x + dx * pull, z: e.z + dz * pull };
   });
+}
+// --- The house interior: painterly hall, dread and wonder in one
+// architecture. Walls, floor, and ceiling are projected quads with
+// seeded brush strokes; paintings distort and melt; doors glow at
+// the seams. Mood (valence/lucidity) decides whether the same rooms
+// read as dread, wonder, or the ambiguity between them. ---
+function bendX(z) {
+  if (!house || !houseFrame) return 0;
+  const room = House.roomAt(house, z);
+  const motion = houseFrame.motionScale;
+  return room.bend * houseFrame.corridorWarp
+    + Math.sin(z * 0.09 + t * 0.35 * motion) * houseFrame.wallBreath * 0.9;
+}
+function quad3(points, fill, stroke, lineWidth = 1) {
+  const pts = points.map(([x, y, z]) => toCam(x, y, z));
+  if (pts.some((p) => p.depth < 0.55)) return null;
+  ctx.beginPath();
+  pts.forEach((p, i) => { i ? ctx.lineTo(p.sx, p.sy) : ctx.moveTo(p.sx, p.sy); });
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.stroke(); }
+  drawCount++;
+  return pts;
+}
+function brushStrokes(pts, seedInt, hue, sat, light, count) {
+  if (!pts || pts.length < 4) return;
+  let h = seedInt >>> 0;
+  const rnd = () => { h = Math.imul(h ^ (h >>> 13), 16777619) >>> 0; return h / 4294967296; };
+  ctx.save(); ctx.lineCap = 'round';
+  for (let i = 0; i < count; i++) {
+    const a = rnd(), b = rnd();
+    const x0 = pts[0].sx + (pts[3].sx - pts[0].sx) * a;
+    const y0 = pts[0].sy + (pts[3].sy - pts[0].sy) * a;
+    const x1 = pts[1].sx + (pts[2].sx - pts[1].sx) * b;
+    const y1 = pts[1].sy + (pts[2].sy - pts[1].sy) * b;
+    ctx.strokeStyle = `hsla(${(hue + rnd() * 60 - 30 + 360) % 360},${sat}%,${light + rnd() * 22}%,${0.05 + rnd() * 0.1})`;
+    ctx.lineWidth = 2 + rnd() * 7;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    drawCount++;
+  }
+  ctx.restore();
+}
+function drawPainting(p) {
+  const mood = houseFrame.mood;
+  const cx = p.x + bendX(p.z);
+  const tiltZ = p.tilt * p.height * (1 + houseFrame.absurdPoses * Math.sin(t * 1.2 + p.phase));
+  const plane = (inset, yInset) => {
+    if (p.wall === 'north' || p.wall === 'south') {
+      const w = p.width / 2 - inset, y0 = p.y - p.height / 2 + yInset, y1 = p.y + p.height / 2 - yInset;
+      return [[p.x - w, y0, p.z], [p.x + w, y0, p.z], [p.x + w + tiltZ * 0.2, y1, p.z], [p.x - w + tiltZ * 0.2, y1, p.z]];
+    }
+    const w = p.width / 2 - inset, y0 = p.y - p.height / 2 + yInset, y1 = p.y + p.height / 2 - yInset;
+    const s = p.wall === 'west' ? 1 : -1;
+    return [[cx, y0, p.z - w], [cx, y0, p.z + w], [cx, y1, p.z + w + tiltZ], [cx, y1, p.z - w + tiltZ]]
+      .map((pt) => [pt[0] + s * inset * 0.12, pt[1], pt[2]]);
+  };
+  const center = toCam(p.wall === 'north' || p.wall === 'south' ? p.x : cx, p.y, p.z);
+  if (center.depth < 0.8 || center.depth > 60) return;
+  const frameHue = 42 - mood.dread * 18;
+  quad3(plane(0, 0), `hsl(${frameHue},${34 + mood.wonder * 30}%,${16 + mood.light * 16}%)`,
+    `hsla(${frameHue},70%,${38 + mood.wonder * 30}%,0.9)`, 2);
+  const distort = Math.min(1, p.distortion + houseFrame.effects.geometry * 0.25);
+  const inner = quad3(plane(0.22, 0.22),
+    `hsl(${(p.hue + mood.hueShift + 360) % 360},${mood.saturation}%,${12 + mood.light * 20}%)`);
+  if (!inner) return;
+  const xs = inner.map((q) => q.sx), ys = inner.map((q) => q.sy);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const w = x1 - x0, hgt = y1 - y0, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  if (w < 4 || hgt < 4) return;
+  ctx.save();
+  ctx.beginPath();
+  inner.forEach((q, i) => { i ? ctx.lineTo(q.sx, q.sy) : ctx.moveTo(q.sx, q.sy); });
+  ctx.closePath(); ctx.clip();
+  const ink = (off, l, a = 0.92) => `hsla(${(p.hue + off + mood.hueShift + 360) % 360},${Math.min(96, mood.saturation + 18)}%,${l}%,${a})`;
+  ctx.lineWidth = Math.max(1.5, w * 0.03);
+  if (p.motif === 'portrait') {
+    ctx.fillStyle = ink(30, 24 + mood.light * 26);
+    ctx.beginPath(); ctx.ellipse(mx, y1 + hgt * 0.08, w * 0.34, hgt * 0.34, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = ink(55, 52 + mood.wonder * 22);
+    ctx.beginPath(); ctx.ellipse(mx, my - hgt * 0.08, w * 0.19, hgt * 0.24, distort * 0.24, 0, 7); ctx.fill();
+    ctx.fillStyle = mood.dread > 0.55 ? 'hsla(0,90%,62%,0.95)' : '#18102c';
+    const eyeY = my - hgt * 0.12, eyeDx = w * 0.075;
+    ctx.beginPath(); ctx.arc(mx - eyeDx, eyeY, Math.max(1.4, w * 0.022), 0, 7);
+    ctx.arc(mx + eyeDx, eyeY, Math.max(1.4, w * 0.022), 0, 7); ctx.fill();
+    if (mood.wonder > 0.45) { // flower crown in the wonder reading
+      for (let i = 0; i < 5; i++) {
+        ctx.fillStyle = ink(i * 60, 72);
+        ctx.beginPath(); ctx.arc(mx + (i - 2) * w * 0.09, my - hgt * 0.31, w * 0.045, 0, 7); ctx.fill();
+      }
+    }
+    for (let i = 0; i < houseFrame.selves; i++) { // other selves beside the sitter
+      ctx.fillStyle = ink(120 + i * 50, 62, 0.55);
+      ctx.beginPath(); ctx.arc(x0 + w * (0.14 + i * 0.09), y0 + hgt * 0.2, w * 0.05, 0, 7); ctx.fill();
+    }
+  } else if (p.motif === 'eye') {
+    ctx.strokeStyle = ink(40, 74); ctx.beginPath();
+    ctx.ellipse(mx, my, w * 0.38, hgt * 0.2 * (1 - distort * 0.4), 0, 0, 7); ctx.stroke();
+    ctx.fillStyle = ink(180, 55);
+    ctx.beginPath(); ctx.arc(mx, my, Math.min(w, hgt) * 0.13, 0, 7); ctx.fill();
+    ctx.fillStyle = '#0c0618';
+    ctx.beginPath(); ctx.arc(mx, my, Math.min(w, hgt) * 0.06, 0, 7); ctx.fill();
+  } else if (p.motif === 'landscape' || p.motif === 'sea') {
+    ctx.fillStyle = ink(45, 66 + mood.wonder * 18);
+    ctx.beginPath(); ctx.arc(mx + w * 0.18, y0 + hgt * 0.3, Math.min(w, hgt) * 0.14, 0, 7); ctx.fill();
+    for (let i = 0; i < 3; i++) {
+      ctx.strokeStyle = ink(90 + i * 55, 34 + i * 12);
+      ctx.beginPath();
+      for (let k = 0; k <= 12; k++) {
+        const x = x0 + (k / 12) * w;
+        const y = y0 + hgt * (0.58 + i * 0.13) + Math.sin(k * 1.4 + p.phase + i) * hgt * 0.035 * (1 + distort);
+        k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+    }
+  } else if (p.motif === 'garden') {
+    for (let i = 0; i < 6; i++) {
+      const x = x0 + w * (0.14 + i * 0.145);
+      ctx.strokeStyle = ink(110, 42);
+      ctx.beginPath(); ctx.moveTo(x, y1); ctx.quadraticCurveTo(x + w * 0.05, my, x, y0 + hgt * (0.24 + (i % 3) * 0.09)); ctx.stroke();
+      ctx.fillStyle = ink(i * 58, 66);
+      ctx.beginPath(); ctx.arc(x, y0 + hgt * (0.24 + (i % 3) * 0.09), w * 0.055, 0, 7); ctx.fill();
+    }
+  } else if (p.motif === 'stair') {
+    ctx.strokeStyle = ink(30, 70);
+    ctx.beginPath();
+    for (let i = 0; i <= 6; i++) {
+      const x = x0 + w * 0.12 + (i / 6) * w * 0.72, y = y1 - hgt * 0.1 - (i / 6) * hgt * 0.72;
+      i ? ctx.lineTo(x, y + hgt * 0.12) : ctx.moveTo(x, y);
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  } else if (p.motif === 'orbit') {
+    for (let i = 1; i <= 3; i++) {
+      ctx.strokeStyle = ink(i * 70, 62, 0.8);
+      ctx.beginPath(); ctx.ellipse(mx, my, w * 0.13 * i, hgt * 0.1 * i, distort * 0.5, 0, 7); ctx.stroke();
+    }
+    ctx.fillStyle = ink(200, 72);
+    ctx.beginPath(); ctx.arc(mx, my, Math.min(w, hgt) * 0.09, 0, 7); ctx.fill();
+  } else { // a painting of a door
+    ctx.strokeStyle = ink(35, 72); ctx.lineWidth = Math.max(2, w * 0.045);
+    ctx.strokeRect(mx - w * 0.17, y0 + hgt * 0.14, w * 0.34, hgt * 0.78);
+    ctx.fillStyle = ink(45, 78);
+    ctx.beginPath(); ctx.arc(mx + w * 0.1, my + hgt * 0.05, Math.max(1.6, w * 0.025), 0, 7); ctx.fill();
+  }
+  // Fractal lattice across the canvas; recursive frames within frames.
+  if (houseFrame.fractalLattice > 0.04) {
+    ctx.strokeStyle = ink(160, 80, houseFrame.fractalLattice * 0.5);
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 4; i++) {
+      ctx.beginPath(); ctx.moveTo(x0 + (w / 4) * i, y0); ctx.lineTo(mx, my); ctx.lineTo(x0 + (w / 4) * i, y1); ctx.stroke();
+    }
+  }
+  for (let i = 1; i <= houseFrame.recursiveFrames; i++) {
+    ctx.strokeStyle = ink(i * 80, 76, 0.4);
+    ctx.strokeRect(x0 + w * 0.07 * i, y0 + hgt * 0.07 * i, w * (1 - 0.14 * i), hgt * (1 - 0.14 * i));
+  }
+  // Melting: colour runs down out of the picture, more as it distorts.
+  if (distort > 0.18) {
+    for (let i = 0; i < 5; i++) {
+      const x = x0 + w * (0.14 + i * 0.18);
+      const len = hgt * distort * (0.24 + ((i * 37) % 10) / 22);
+      const grad = ctx.createLinearGradient(0, y1 - len, 0, y1 + hgt * 0.22);
+      grad.addColorStop(0, ink(i * 64, 58, 0.75)); grad.addColorStop(1, ink(i * 64, 58, 0));
+      ctx.fillStyle = grad;
+      ctx.fillRect(x - Math.max(1.5, w * 0.018), y1 - len, Math.max(3, w * 0.036), len + hgt * 0.22);
+    }
+  }
+  ctx.restore();
+  drawCount += 4;
+}
+function drawHouseDoor(d) {
+  const mood = houseFrame.mood;
+  const cx = d.x + bendX(d.z);
+  const plane = (inset) => {
+    if (d.wall === 'north') {
+      const w = d.width / 2 - inset;
+      return [[d.x - w, 0, d.z], [d.x + w, 0, d.z], [d.x + w, d.height - inset, d.z], [d.x - w, d.height - inset, d.z]];
+    }
+    const w = d.width / 2 - inset;
+    return [[cx, 0, d.z - w], [cx, 0, d.z + w], [cx, d.height - inset, d.z + w], [cx, d.height - inset, d.z - w]];
+  };
+  const center = toCam(d.wall === 'north' ? d.x : cx, d.height / 2, d.z);
+  if (center.depth < 0.8 || center.depth > 60) return;
+  quad3(plane(-0.16), `hsl(38,${30 + mood.wonder * 26}%,${13 + mood.light * 13}%)`,
+    `hsla(42,72%,${40 + mood.wonder * 28}%,0.9)`, 2);
+  if (d.open) {
+    const voidHue = (d.hue + mood.hueShift + 360) % 360;
+    const inner = quad3(plane(0.05),
+      `hsl(${voidHue},${mood.saturation}%,${5 + mood.wonder * 30 + houseFrame.transcendenceLight * 22}%)`);
+    if (inner) {
+      const xs = inner.map((q) => q.sx), ys = inner.map((q) => q.sy);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      ctx.save(); ctx.fillStyle = `hsla(${voidHue},95%,84%,${0.35 + mood.wonder * 0.5})`;
+      const stars = quality.tier.id === 'ryzen-mini' ? 16 : 8;
+      for (let i = 0; i < stars; i++) {
+        ctx.fillRect(x0 + ((i * 67) % 100) / 100 * (x1 - x0), y0 + ((i * 41) % 100) / 100 * (y1 - y0), 2, 2);
+      }
+      if (houseFrame.glyphAnswers > 0.3) {
+        ctx.font = `${Math.max(12, (x1 - x0) * 0.16)}px Georgia`; ctx.textAlign = 'center';
+        ctx.fillText(Perc.glyphFor(d.id + house.seed), (x0 + x1) / 2, (y0 + y1) / 2);
+        ctx.textAlign = 'left';
+      }
+      ctx.restore(); drawCount++;
+    }
+  } else {
+    quad3(plane(0.05), `hsl(${(d.hue + mood.hueShift + 360) % 360},${mood.saturation * 0.7}%,${11 + mood.light * 15}%)`,
+      `hsla(${(d.hue + 60) % 360},70%,52%,0.65)`, 1.5);
+    quad3(plane(0.34), null, `hsla(${(d.hue + 60) % 360},70%,46%,0.5)`, 1.5);
+  }
+  // Light at the seam, and the knob.
+  ctx.save();
+  ctx.strokeStyle = `hsla(46,100%,${58 + mood.wonder * 26}%,${0.3 + mood.wonder * 0.45})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(center.sx, center.sy - (d.height / center.depth) * center.f * 0.42);
+  ctx.lineTo(center.sx, center.sy + (d.height / center.depth) * center.f * 0.5); ctx.stroke();
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath(); ctx.arc(center.sx + Math.min(16, 40 / center.depth), center.sy, Math.max(2, 26 / center.depth), 0, 7); ctx.fill();
+  ctx.restore(); drawCount++;
+}
+function drawHouse(ents) {
+  const mood = houseFrame.mood;
+  const B = house.bounds;
+  const baseHue = (house.baseHue + mood.hueShift + 360) % 360;
+  const sat = mood.saturation;
+  const strokes = quality.tier.id === 'ryzen-mini' ? 4 : 2;
+  // Ambient interior wash: dread darkens, wonder gilds, both at once
+  // in the ambiguous middle.
+  const amb = ctx.createLinearGradient(0, 0, 0, cv.height);
+  amb.addColorStop(0, `hsl(${baseHue},${sat}%,${3 + mood.light * 8}%)`);
+  amb.addColorStop(1, `hsl(${(baseHue + 50) % 360},${sat}%,${2 + mood.light * 5}%)`);
+  ctx.fillStyle = amb; ctx.fillRect(0, 0, cv.width, cv.height);
+  // Twin-house bleed on one wall when alternate reality is strong.
+  // (The overlay pass adds the screen-space half of this effect.)
+  const seg = 4.6;
+  for (let zFar = B.minZ - 1; zFar < B.maxZ + 2; zFar += seg) {
+    const zNear = zFar + seg;
+    const room = House.roomAt(house, (zFar + zNear) / 2);
+    const roomHue = (room.hue + mood.hueShift + 360) % 360;
+    const bxF = bendX(zFar), bxN = bendX(zNear);
+    const wallL = 11 + mood.light * 20, wallR = 8 + mood.light * 16;
+    const west = quad3([[-B.wallX + bxN, 0, zNear], [-B.wallX + bxF, 0, zFar],
+      [-B.wallX + bxF, B.height, zFar], [-B.wallX + bxN, B.height, zNear]],
+      `hsl(${roomHue},${sat}%,${wallL}%)`);
+    const eastHue = houseFrame.altBleed > 0.25 ? (roomHue + 180) % 360 : roomHue;
+    const east = quad3([[B.wallX + bxF, 0, zFar], [B.wallX + bxN, 0, zNear],
+      [B.wallX + bxN, B.height, zNear], [B.wallX + bxF, B.height, zFar]],
+      `hsl(${eastHue},${sat}%,${wallR}%)`);
+    brushStrokes(west, Math.floor(zFar * 10) + 11, roomHue, sat, wallL + 8, strokes);
+    brushStrokes(east, Math.floor(zFar * 10) + 71, eastHue, sat, wallR + 8, strokes);
+    // Wainscot and trim: the painterly domestic detail.
+    quad3([[-B.wallX + 0.04 + bxN, 0, zNear], [-B.wallX + 0.04 + bxF, 0, zFar],
+      [-B.wallX + 0.04 + bxF, 1.55, zFar], [-B.wallX + 0.04 + bxN, 1.55, zNear]],
+      `hsl(${(roomHue + 24) % 360},${sat * 0.8}%,${6 + mood.light * 10}%)`,
+      `hsla(42,70%,${34 + mood.wonder * 26}%,0.55)`, 1.5);
+    quad3([[B.wallX - 0.04 + bxF, 0, zFar], [B.wallX - 0.04 + bxN, 0, zNear],
+      [B.wallX - 0.04 + bxN, 1.55, zNear], [B.wallX - 0.04 + bxF, 1.55, zFar]],
+      `hsl(${(eastHue + 24) % 360},${sat * 0.8}%,${5 + mood.light * 9}%)`,
+      `hsla(42,70%,${30 + mood.wonder * 24}%,0.5)`, 1.5);
+    // Fractal lattice crawling the walls.
+    if (houseFrame.fractalLattice > 0.04) {
+      ctx.save();
+      ctx.strokeStyle = `hsla(${(roomHue + 150) % 360},92%,76%,${houseFrame.fractalLattice * 0.34})`;
+      ctx.lineWidth = 1;
+      for (const [wallPts, sign] of [[west, -1], [east, 1]]) {
+        if (!wallPts) continue;
+        ctx.beginPath();
+        for (let k = 0; k <= 4; k++) {
+          const a = k / 4;
+          const x = wallPts[0].sx + (wallPts[1].sx - wallPts[0].sx) * a;
+          const yTop = wallPts[3].sy + (wallPts[2].sy - wallPts[3].sy) * a;
+          const yBot = wallPts[0].sy + (wallPts[1].sy - wallPts[0].sy) * a;
+          ctx.moveTo(x, yBot); ctx.lineTo(x + sign * 6, (yTop + yBot) / 2); ctx.lineTo(x, yTop);
+        }
+        ctx.stroke();
+      }
+      ctx.restore(); drawCount++;
+    }
+    // Floor boards, rug, ceiling.
+    quad3([[-B.wallX + bxF, 0, zFar], [B.wallX + bxF, 0, zFar],
+      [B.wallX + bxN, 0, zNear], [-B.wallX + bxN, 0, zNear]],
+      `hsl(${(baseHue + 30) % 360},${sat * 0.75}%,${5 + mood.light * 9}%)`);
+    quad3([[-2.7 + bxF * 0.6, 0.02, zFar], [2.7 + bxF * 0.6, 0.02, zFar],
+      [2.7 + bxN * 0.6, 0.02, zNear], [-2.7 + bxN * 0.6, 0.02, zNear]],
+      `hsl(${(baseHue + 320) % 360},${Math.min(92, sat + 14)}%,${9 + mood.light * 13}%)`,
+      `hsla(46,85%,${42 + mood.wonder * 26}%,0.5)`, 1.5);
+    quad3([[-B.wallX + bxN, B.height, zNear], [B.wallX + bxN, B.height, zNear],
+      [B.wallX + bxF, B.height, zFar], [-B.wallX + bxF, B.height, zFar]],
+      `hsl(${baseHue},${sat * 0.7}%,${4 + mood.light * 8}%)`);
+    // Ceiling beam and rug diamond per segment: structure in the
+    // flat planes, so dread and wonder both have architecture.
+    quad3([[-B.wallX + bxF, B.height - 0.32, zFar], [B.wallX + bxF, B.height - 0.32, zFar],
+      [B.wallX + bxF, B.height, zFar + 0.4], [-B.wallX + bxF, B.height, zFar + 0.4]],
+      `hsl(${(baseHue + 28) % 360},${sat * 0.8}%,${7 + mood.light * 11}%)`,
+      `hsla(44,78%,${36 + mood.wonder * 28}%,0.55)`, 1.5);
+    const rugPts = [[0, 0.04, zFar + 0.7], [1.7, 0.04, (zFar + zNear) / 2],
+      [0, 0.04, zNear - 0.7], [-1.7, 0.04, (zFar + zNear) / 2]]
+      .map(([x, y, z]) => toCam(x + bendX(z) * 0.6, y, z));
+    if (rugPts.every((p) => p.depth > 0.55)) {
+      ctx.save();
+      ctx.strokeStyle = `hsla(46,88%,${44 + mood.wonder * 28}%,0.6)`;
+      ctx.lineWidth = 1.6; ctx.beginPath();
+      rugPts.forEach((p, i) => { i ? ctx.lineTo(p.sx, p.sy) : ctx.moveTo(p.sx, p.sy); });
+      ctx.closePath(); ctx.stroke(); ctx.restore(); drawCount++;
+    }
+  }
+  // Far wall, then everything standing in the hall, far to near.
+  quad3([[-B.wallX, 0, B.minZ - 1.2], [B.wallX, 0, B.minZ - 1.2],
+    [B.wallX, B.height, B.minZ - 1.2], [-B.wallX, B.height, B.minZ - 1.2]],
+    `hsl(${baseHue},${sat}%,${8 + mood.light * 15}%)`);
+  for (const hz of house.hazards) {
+    const p = toCam(hz.x, 0, hz.z);
+    if (p.depth > 1) {
+      const r = (hz.radius / p.depth) * p.f;
+      ctx.fillStyle = 'rgba(0,0,0,0.92)';
+      ctx.beginPath(); ctx.ellipse(p.sx, p.sy, r, r * 0.34, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = `hsla(0,85%,${44 + mood.dread * 22}%,0.85)`; ctx.stroke();
+      drawCount++;
+    }
+  }
+  const items = [
+    ...house.paintings.map((p) => ({ d: Math.hypot(p.x - player.x, p.z - player.z), fn: () => drawPainting(p) })),
+    ...house.doors.map((d) => ({ d: Math.hypot(d.x - player.x, d.z - player.z), fn: () => drawHouseDoor(d) })),
+    ...house.props.map((f) => ({ d: Math.hypot(f.x - player.x, f.z - player.z), fn: () => drawForm(f) })),
+    ...ents.map((e) => ({ d: Math.hypot(e.x - player.x, e.z - player.z), fn: () => drawEntity(e, 19) })),
+  ].sort((a, b) => b.d - a.d).slice(0, quality.tier.maxDrawCalls);
+  for (const item of items) item.fn();
+  // Chandeliers: transcendence gathers here first.
+  for (const z of [-4, -15, -25]) {
+    const p = toCam(bendX(z) * 0.5, B.height - 0.9, z);
+    if (p.depth < 1.5) continue;
+    const s = Math.max(8, 150 / p.depth) * (1 + houseFrame.transcendenceLight * 0.7);
+    const grad = ctx.createRadialGradient(p.sx, p.sy, 1, p.sx, p.sy, s);
+    grad.addColorStop(0, `hsla(46,100%,88%,${0.5 + mood.wonder * 0.4})`);
+    grad.addColorStop(0.35, `hsla(${(baseHue + 120) % 360},90%,68%,0.32)`);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(p.sx, p.sy, s, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'hsla(42,70%,60%,0.7)'; ctx.lineWidth = 2;
+    const top = toCam(bendX(z) * 0.5, B.height, z);
+    ctx.beginPath(); ctx.moveTo(top.sx, top.sy); ctx.lineTo(p.sx, p.sy); ctx.stroke();
+    drawCount++;
+  }
+  // Afterglow warmth on the woodwork when you return to the house.
+  if (houseFrame.afterglowWarmth > 0.03) {
+    ctx.fillStyle = `hsla(38,95%,62%,${houseFrame.afterglowWarmth * 0.1})`;
+    ctx.fillRect(0, 0, cv.width, cv.height);
+  }
 }
 function drawPerceptionOverlays(ents) {
   const W = cv.width, H = cv.height;
@@ -253,7 +654,8 @@ function drawPerceptionOverlays(ents) {
   }
   // Interconnectedness web: entities, gates, nearest forms.
   if (perc.network > 0.03) {
-    const pts = [...ents, ...scene.gates].map((o) => toCam(o.x, 2, o.z)).filter((p) => p.depth > 1);
+    const anchors = inHouse && house ? house.doors : scene.gates;
+    const pts = [...ents, ...anchors].map((o) => toCam(o.x, 2, o.z)).filter((p) => p.depth > 1);
     ctx.save(); ctx.strokeStyle = `hsla(${(scene.skyHue + 160) % 360},95%,80%,${perc.network * 0.55})`;
     ctx.lineWidth = 1.2; ctx.beginPath();
     pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; if (q) { ctx.moveTo(p.sx, p.sy); ctx.lineTo(q.sx, q.sy); } });
@@ -262,7 +664,9 @@ function drawPerceptionOverlays(ents) {
   // Memory orbs: introspection made explorable.
   for (let i = 0; i < perc.memoryOrbs; i++) {
     const a = i * 2.39996, r = 12 + i * 7;
-    const p = toCam(Math.cos(a) * r, 2.2 + Math.sin(t + i) * 0.4, Math.sin(a) * r);
+    const p = inHouse && house
+      ? toCam(Math.sin(a) * 3.6, 2.4 + Math.sin(t + i) * 0.4, 6 - i * 5.5)
+      : toCam(Math.cos(a) * r, 2.2 + Math.sin(t + i) * 0.4, Math.sin(a) * r);
     if (p.depth < 1) continue;
     const s = Math.max(3, 90 / p.depth);
     ctx.save(); ctx.fillStyle = 'hsla(45,100%,78%,0.9)';
@@ -330,6 +734,7 @@ function frame(ts) {
   if (lastTs && dt > 0) { const g = governor.update(dt * 1000); if (g.changed) fit(); }
   if (benchMode) { benchFrames++; benchMs += rawDt * 1000; if (benchFrames === 240) writeBench(); }
   refreshPerception();
+  refreshHouseFrame();
   t += dt * (perc ? perc.timeScale : 1);
   notePulse.alpha = Math.max(0, notePulse.alpha - dt * 1.6);
   if (!awake) {
@@ -340,10 +745,34 @@ function frame(ts) {
     let strafe = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
     if (joy.active) { forward += -joy.y; strafe += joy.x; }
     player = stepPlayer(player, { forward, strafe, turn, run: !!(keys.shift || keys.runbtn), dt }, scene);
+    if (inHouse && house) {
+      player = House.clampToHouse(house, player);
+      // The house rearranges behind you: seeded ops, unobserved
+      // targets only, recorded in the op log for exact replay.
+      mutationTimer -= dt * (houseFrame ? houseFrame.timeRate : 1);
+      if (mutationTimer <= 0) {
+        mutationTimer = houseFrame ? houseFrame.mutationInterval : 4.2;
+        const op = House.planMutation(house, player);
+        if (op) {
+          house = House.applyOp(house, op);
+          graph.ops.push({ op: 'house-mutation', kind: op.kind, targetId: op.targetId, index: op.index });
+          houseNotice = op.kind === 'painting' ? 'A painting changed behind you.'
+            : op.kind === 'door' ? 'A door moved behind you.'
+              : 'The corridor is longer than it was.';
+          refreshHouseFrame();
+          renderPanel();
+        }
+      }
+    }
     linkCooldown -= dt;
     if (linkCooldown <= 0) {
-      const hit = collide(scene, player, awareEntities());
-      if (hit) { if (hit.kind === 'hazard') wake('you fell through the dream'); else doLink(hit); }
+      const hit = inHouse && house
+        ? House.collideHouse(house, player, awareEntities())
+        : collide(scene, player, awareEntities());
+      if (hit) {
+        if (hit.kind === 'hazard') wake(inHouse ? 'you fell down the dark stairwell' : 'you fell through the dream');
+        else doLink(hit);
+      }
     }
     if (soundOn && audio) {
       noteTimer -= dt;
@@ -353,26 +782,31 @@ function frame(ts) {
       }
     }
   }
-  const sky = ctx.createLinearGradient(0, 0, 0, cv.height);
-  sky.addColorStop(0, `hsl(${scene.skyHue},80%,${13 + scene.axes.valence * 8}%)`);
-  sky.addColorStop(0.55, `hsl(${(scene.skyHue + 70) % 360},75%,28%)`);
-  sky.addColorStop(1, `hsl(${(scene.skyHue + 160) % 360},70%,15%)`);
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, cv.width, cv.height);
-  // stars / spores
-  ctx.fillStyle = 'rgba(255,255,255,0.7)';
-  for (let i = 0; i < quality.tier.starCount; i++) {
-    const sx = ((i * 173 + scene.skyHue * 7) % cv.width), sy = ((i * 97) % (cv.height * 0.5));
-    ctx.fillRect(sx, sy, 2, 2);
+  const ents = awareEntities();
+  drawCount = 0;
+  if (inHouse && house) {
+    drawHouse(ents);
+  } else {
+    const sky = ctx.createLinearGradient(0, 0, 0, cv.height);
+    sky.addColorStop(0, `hsl(${scene.skyHue},80%,${13 + scene.axes.valence * 8}%)`);
+    sky.addColorStop(0.55, `hsl(${(scene.skyHue + 70) % 360},75%,28%)`);
+    sky.addColorStop(1, `hsl(${(scene.skyHue + 160) % 360},70%,15%)`);
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, cv.width, cv.height);
+    // stars / spores
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    for (let i = 0; i < quality.tier.starCount; i++) {
+      const sx = ((i * 173 + scene.skyHue * 7) % cv.width), sy = ((i * 97) % (cv.height * 0.5));
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    drawGround();
+    const drawables = [
+      ...scene.forms.map((f) => ({ d: Math.hypot(f.x - player.x, f.z - player.z), fn: () => drawForm(f) })),
+      ...scene.gates.map((g) => ({ d: Math.hypot(g.x - player.x, g.z - player.z), fn: () => drawGate(g) })),
+      ...ents.map((e) => ({ d: Math.hypot(e.x - player.x, e.z - player.z), fn: () => drawEntity(e) })),
+    ].sort((a, b) => a.d - b.d).slice(0, quality.tier.maxDrawCalls).sort((a, b) => b.d - a.d);
+    drawCount = drawables.length;
+    for (const d of drawables) d.fn();
   }
-  drawGround();
-  const ents = entityPositionsAt(scene, t);
-  const drawables = [
-    ...scene.forms.map((f) => ({ d: Math.hypot(f.x - player.x, f.z - player.z), fn: () => drawForm(f) })),
-    ...scene.gates.map((g) => ({ d: Math.hypot(g.x - player.x, g.z - player.z), fn: () => drawGate(g) })),
-    ...ents.map((e) => ({ d: Math.hypot(e.x - player.x, e.z - player.z), fn: () => drawEntity(e) })),
-  ].sort((a, b) => a.d - b.d).slice(0, quality.tier.maxDrawCalls).sort((a, b) => b.d - a.d);
-  drawCount = drawables.length;
-  for (const d of drawables) d.fn();
   drawPerceptionOverlays(ents);
   // crosshair + HUD
   ctx.strokeStyle = `rgba(255,255,255,${0.85 * (1 - (perc ? perc.egoDissolve : 0))})`; ctx.lineWidth = 1.5;
@@ -385,10 +819,22 @@ function frame(ts) {
   ctx.moveTo(cv.width / 2 - 10, cv.height / 2); ctx.lineTo(cv.width / 2 + 10, cv.height / 2);
   ctx.moveTo(cv.width / 2, cv.height / 2 - 10); ctx.lineTo(cv.width / 2, cv.height / 2 + 10); ctx.stroke();
   const mm = String(Math.floor(Math.max(0, dreamLeft) / 60)), ss = String(Math.floor(Math.max(0, dreamLeft) % 60)).padStart(2, '0');
+  const placeHud = inHouse && house
+    ? `${House.roomAt(house, player.z).name} · mood ${house.mood.name} · stability ${Math.round(houseFrame.stability * 100)}%`
+    : scene.biome;
   document.getElementById('hud').textContent = awake
     ? document.getElementById('hud').textContent
-    : `Day ${scene.day} · Ch.${perc.chapter} ${Perc.CHAPTERS[perc.chapter - 1].name} · ${scene.biome} · ${perc.emotion.name} · dream ${mm}:${ss} · ${Math.round(fps)} fps · touch anything to link, F to notice`;
+    : `Day ${scene.day} · Ch.${perc.chapter} ${Perc.CHAPTERS[perc.chapter - 1].name} · ${placeHud} · ${perc.emotion.name} · dream ${mm}:${ss}`
+      + (houseNotice ? ` · ${houseNotice}` : '')
+      + ` · touch anything to link, F to notice`
+      + (debugMode ? ` · ${Math.round(fps)} fps · ${drawCount} draws · ${quality.tier.id}` : '');
   if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.7 * (perc ? perc.flashScale : 1)})`; ctx.fillRect(0, 0, cv.width, cv.height); flash -= dt * 1.8; }
+  if (debugMode) {
+    window.__dmtState = { inHouse, mood: house ? house.mood.name : null,
+      room: house ? House.roomAt(house, player.z).name : null,
+      ops: house ? house.opLog.length : 0, drawCount, fps: Math.round(fps),
+      stability: houseFrame ? houseFrame.stability : null };
+  }
   if (!window.__dmtReady) {
     window.__dmtReady = true;
     clearTimeout(window.__dmtBootTimer);
@@ -434,9 +880,11 @@ runBtn.addEventListener('pointerup', () => { keys.runbtn = false; });
 runBtn.addEventListener('pointercancel', () => { keys.runbtn = false; });
 
 function doScan() {
-  const hit = scanTarget(scene, player, awareEntities());
+  const hit = inHouse && house
+    ? House.scanHouse(house, player, awareEntities())
+    : scanTarget(scene, player, awareEntities());
   percState = Perc.record(percState, 'notice');
-  refreshPerception(); renderPerception();
+  refreshPerception(); refreshHouseFrame(); renderPerception();
   if (!hit) { showInterlude(['Nothing in focus. Turn toward a shape or a creature and notice it.']); return; }
   if (perc.glyphs > 0.3) {
     percState = Perc.record(percState, 'glyph');
@@ -457,7 +905,7 @@ document.getElementById('flashback').onclick = () => {
   const nodes = graph.nodes.slice(); let i = 0;
   const step = () => {
     if (i >= nodes.length) { renderPanel(); return; }
-    scene = generateScene(nodes[i].seed, nodes[i].day, nodes[i].linkIndex);
+    enterScene(generateScene(nodes[i].seed, nodes[i].day, nodes[i].linkIndex), i === 0);
     player = { x: 0, z: 14, yaw: 0, pitch: 0 }; flash = 0.7; renderPanel(); i++;
     setTimeout(step, 650);
   };
@@ -502,7 +950,7 @@ function syncAccessUI() {
   flashEl.checked = access.reduceFlashing;
   motionEl.checked = access.reduceMotion;
 }
-function applyAccess() { saveAccess(); syncAccessUI(); refreshPerception(); renderPerception(); }
+function applyAccess() { saveAccess(); syncAccessUI(); refreshPerception(); refreshHouseFrame(); renderPerception(); }
 calmBtn.onclick = () => { access.calm = !access.calm; applyAccess(); };
 reduceEl.oninput = () => { access.reduceEffects = Number(reduceEl.value) / 100; applyAccess(); };
 flashEl.onchange = () => { access.reduceFlashing = flashEl.checked; applyAccess(); };

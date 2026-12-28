@@ -33,7 +33,7 @@ aside{flex:1 1 300px;max-width:380px}aside h2{margin-top:0}#graph{background:#14
 @media (max-width:700px){
   header{padding:10px 14px 0}
   h1{font-size:22px}
-  .sub{font-size:13px;line-height:1.35;margin:6px 0 0}
+  .sub{font-size:13px;line-height:1.35;margin:6px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   main{order:1;padding:10px 10px 8px;gap:10px}
   .controls-wrap{order:2;padding:4px 14px 20px}
   .stage{flex:1 1 100%;max-width:none}

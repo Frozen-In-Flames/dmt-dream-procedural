@@ -3,11 +3,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>DMT Dream Procedural</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%236b4fd8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261228e"></head>
+<link rel="stylesheet" href="styles.css?v=20261228f"></head>
 <body>
 <header>
   <h1>DMT Dream Procedural</h1>
-  <p class="sub">An original procedural dream emulator. Zero assets: seed in, surreal world out. The objective is perception itself: notice and link to deepen it. Walk, notice, and touch anything — a wall, a creature, a threshold — to link somewhere impossible.</p>
+  <p class="sub">An original procedural dream. Zero assets: seed in, surreal world out. You wake inside a painterly house that will not say whether it is horror or psychedelic: paintings melt, doors rearrange behind you, and the same rooms read as dread or as wonder depending on the dream. The objective is perception itself: notice and link to deepen it. Walk, notice, and touch anything — a painting, a door, a creature, a threshold — to link somewhere impossible.</p>
 </header>
 <main>
   <div class="stage">
@@ -45,12 +45,12 @@
     <label><input id="reduceFlashing" type="checkbox"> Reduce flashing</label>
     <label><input id="reduceMotion" type="checkbox"> Reduce motion</label>
   </div>
-  <p class="keys">Move W A S D · drag to look · Shift run · ← → turn · R look behind · F notice/scan · mobile: left joystick + drag right side to look · Artistic dream simulation only.</p>
+  <p class="keys">Move W A S D · drag to look · Shift run · ← → turn · R look behind (the house changes only while you are not looking) · F notice/scan · mobile: left joystick + drag right side to look · No combat, no enemies: perception stability bends the space instead · Artistic dream simulation only.</p>
   <p id="interlude" hidden></p>
 </section>
 <section class="perception-wrap" id="perception">
   <h2>Perception</h2>
-  <p class="aql-sub">Twenty psychological effects as mechanics, not decoration: geometry, space, time, ego, entities, identity, emotion, sound. Noticing and linking deepen perception through five frameworks and five chapters. Reduce effects, flashing, or motion any time above; calm mode does all three.</p>
+  <p class="aql-sub">Twenty psychological effects as mechanics, not decoration: geometry, space, time, ego, entities, identity, emotion, sound. All twenty act inside the house too: fractal lattice on the walls, corridors that warp as stability falls, recursive frames inside the paintings, echo-ghosts of earlier rooms, other selves standing in the portraits, glyph answers behind open doors, memory orbs in the hall, fear constricting the vignette, transcendence gathering in the chandeliers. Noticing and linking deepen perception through five frameworks and five chapters. Reduce effects, flashing, or motion any time above; calm mode does all three and stills the house.</p>
   <p id="perceptionNow"></p>
   <div id="effectsGrid"></div>
 </section>
@@ -82,9 +82,10 @@
     if (el) el.innerHTML = 'The dream did not start. <a href="' + location.pathname + '?fresh=' + Date.now() + '">Tap to reload it fresh</a>';
   }, 6000);
 </script>
-<script src="src/engine.js?v=20261228e"></script>
-<script src="src/quality.js?v=20261228e"></script>
-<script src="src/aql-map.js?v=20261228e"></script>
-<script src="src/perception.js?v=20261228e"></script>
-<script src="src/app.js?v=20261228e"></script>
+<script src="src/engine.js?v=20261228f"></script>
+<script src="src/quality.js?v=20261228f"></script>
+<script src="src/aql-map.js?v=20261228f"></script>
+<script src="src/perception.js?v=20261228f"></script>
+<script src="src/house.js?v=20261228f"></script>
+<script src="src/app.js?v=20261228f"></script>
 </body></html>

@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>DMT Dream Procedural</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%236b4fd8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261228c"></head>
+<link rel="stylesheet" href="styles.css?v=20261228d"></head>
 <body>
 <header>
   <h1>DMT Dream Procedural</h1>
@@ -41,6 +41,25 @@
   <p class="keys">Move W A S D · drag to look · Shift run · ← → turn · R look behind · F notice/scan · mobile: left joystick + drag right side to look · Artistic dream simulation only.</p>
   <p id="interlude" hidden></p>
 </section>
+<section class="aql-wrap" id="aql">
+  <h2>AQL dream map</h2>
+  <p class="aql-sub">The IBM Quantum AQL map geometry, adapted to dream tuning: an energy landscape over valence and lucidity, a Bayesian search path walking it, flags bracketing the optimum valley, and the qubit chain each dream parameter drives. Classical quantum-inspired optimization — nothing here runs on quantum hardware and no quantum speedup is claimed. Tap the map to read its energy.</p>
+  <div class="aql-grid">
+    <div class="aql-mapbox">
+      <canvas id="aqlMap" width="720" height="540" aria-label="Energy landscape map with Bayesian search path and optimum flags"></canvas>
+      <p class="axes">x: valence heavy → bright &nbsp;·&nbsp; y: lucidity still → vivid &nbsp;·&nbsp; gold is the valley floor, flags bracket it</p>
+    </div>
+    <div class="aql-side">
+      <canvas id="aqlChain" width="720" height="200" aria-label="Qubit chain driven by the tuned dream parameters"></canvas>
+      <div class="controls">
+        <button id="aqlRun">Optimize dream seed</button>
+        <button id="aqlDream" disabled>Dream the optimum</button>
+      </div>
+      <p id="aqlReadout">Running the search on the current seed…</p>
+      <ol id="aqlParams"></ol>
+    </div>
+  </div>
+</section>
 <script>
   // Boot watchdog: never sit on a loading screen. If the dream has not
   // rendered its first frame in 6s, say so and offer a cache-busting reload.
@@ -50,7 +69,8 @@
     if (el) el.innerHTML = 'The dream did not start. <a href="' + location.pathname + '?fresh=' + Date.now() + '">Tap to reload it fresh</a>';
   }, 6000);
 </script>
-<script src="src/engine.js?v=20261228c"></script>
-<script src="src/quality.js?v=20261228c"></script>
-<script src="src/app.js?v=20261228c"></script>
+<script src="src/engine.js?v=20261228d"></script>
+<script src="src/quality.js?v=20261228d"></script>
+<script src="src/aql-map.js?v=20261228d"></script>
+<script src="src/app.js?v=20261228d"></script>
 </body></html>

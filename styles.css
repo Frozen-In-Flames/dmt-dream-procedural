@@ -16,6 +16,17 @@ main{display:flex;gap:18px;flex-wrap:wrap;padding:12px 20px 8px;order:1}
 #runBtn{position:absolute;right:18px;bottom:34px;border-radius:50%;width:74px;height:74px;display:none;touch-action:none}
 @media (pointer:coarse){#joystick,#runBtn{display:block}}
 aside{flex:1 1 300px;max-width:380px}aside h2{margin-top:0}#graph{background:#140b2c;border:1px solid #46307e;border-radius:12px;max-width:100%}
+.aql-wrap{order:3;padding:10px 20px 26px}
+.aql-wrap h2{margin:8px 0 4px}
+.aql-sub{opacity:.85;max-width:860px;line-height:1.45;margin:0 0 12px}
+.aql-grid{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.aql-mapbox{flex:1 1 420px;max-width:720px}
+#aqlMap{width:100%;height:auto;display:block;border:1px solid #6b4fd8;border-radius:14px;background:#140b2c;touch-action:manipulation;cursor:crosshair}
+.aql-side{flex:1 1 320px;max-width:520px}
+#aqlChain{width:100%;height:auto;display:block;border:1px solid #46307e;border-radius:12px;background:#140b2c;margin-bottom:12px}
+#aqlReadout{line-height:1.5}
+#aqlParams{padding-left:20px;font-size:14px;line-height:1.5;margin:6px 0}
+.aql-side button{min-height:44px}
 #diary{padding-left:20px;font-size:14px;line-height:1.45}.axes{font-size:12px;opacity:.7}#hud{font-weight:bold}
 /* Phone: the dream itself is the first screen, not the header and
    controls. Compact title, tall stage, controls below the dream. */
@@ -30,4 +41,7 @@ aside{flex:1 1 300px;max-width:380px}aside h2{margin-top:0}#graph{background:#14
   #joystick{width:96px;height:96px;left:12px;bottom:12px}
   #runBtn{width:64px;height:64px;right:12px;bottom:24px}
   aside{flex:1 1 100%;max-width:none}
+  .aql-wrap{padding:8px 10px 22px}
+  .aql-mapbox,.aql-side{flex:1 1 100%;max-width:none}
+  .aql-sub{font-size:13px}
 }

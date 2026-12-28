@@ -336,6 +336,154 @@ function writeBench() {
 const qualitySel = document.getElementById('quality');
 if (params.get('quality')) qualitySel.value = params.get('quality');
 qualitySel.onchange = () => setQuality(qualitySel.value === 'auto' ? undefined : qualitySel.value);
+
+// --- AQL dream map: energy landscape, Bayesian search path, optimum
+// flags, qubit chain. Classical quantum-inspired geometry from the IBM
+// Quantum AQL visualization; no quantum speedup is claimed. ---
+const AQL = window.AQLMap;
+const aqlMapCv = document.getElementById('aqlMap'), amx = aqlMapCv.getContext('2d');
+const aqlChainCv = document.getElementById('aqlChain'), acx = aqlChainCv.getContext('2d');
+let aqlResult = null, aqlModel = null, aqlAnim = null;
+const aqlXY = (u0, u1) => [u0 * aqlMapCv.width, (1 - u1) * aqlMapCv.height];
+function drawAqlMap(uptoStep) {
+  if (!aqlResult) return;
+  const { map, flags, path } = aqlResult;
+  const W = aqlMapCv.width, H = aqlMapCv.height;
+  const cw = W / map.nx, ch = H / map.ny;
+  for (let iy = 0; iy < map.ny; iy++) {
+    for (let ix = 0; ix < map.nx; ix++) {
+      const t = Math.pow((map.cells[iy][ix] - map.min) / Math.max(map.max - map.min, 1e-9), 0.38);
+      amx.fillStyle = `hsl(${45 + 220 * t},85%,${62 - 40 * t}%)`;
+      amx.fillRect(ix * cw, H - (iy + 1) * ch, cw + 1, ch + 1);
+    }
+  }
+  // Flag bracket: the valley span on each axis.
+  const [fx0, fyC] = aqlXY(flags.x.lo, flags.center.y);
+  const [fx1] = aqlXY(flags.x.hi, flags.center.y);
+  const [fxC, fy0] = aqlXY(flags.center.x, flags.y.lo);
+  const [, fy1] = aqlXY(flags.center.x, flags.y.hi);
+  amx.strokeStyle = 'rgba(255,255,255,0.55)'; amx.lineWidth = 1.5; amx.setLineDash([6, 5]);
+  amx.strokeRect(fx0, fy1, fx1 - fx0, fy0 - fy1); amx.setLineDash([]);
+  const flag = (x, y, dir) => {
+    amx.strokeStyle = '#fff'; amx.lineWidth = 3;
+    amx.beginPath(); amx.moveTo(x, y + 26); amx.lineTo(x, y - 26); amx.stroke();
+    amx.fillStyle = '#ffd166'; amx.beginPath();
+    amx.moveTo(x, y - 26); amx.lineTo(x + 24 * dir, y - 16); amx.lineTo(x, y - 6);
+    amx.closePath(); amx.fill();
+  };
+  flag(fx0, fyC, 1); flag(fx1, fyC, -1);
+  // Bayesian search path, revealed step by step. Seed-design points are
+  // scattered probes (dots only); the connected walk is the Bayesian
+  // phase, fading in as it converges on the valley.
+  const shown = path.slice(0, uptoStep);
+  const walk = shown.filter((p) => p.phase === 'bayesian');
+  walk.forEach((p, i) => {
+    if (!i) return;
+    const [x0, y0] = aqlXY(walk[i - 1].u[0], walk[i - 1].u[1]);
+    const [x1, y1] = aqlXY(p.u[0], p.u[1]);
+    amx.strokeStyle = `rgba(255,255,255,${0.25 + 0.65 * i / Math.max(walk.length - 1, 1)})`;
+    amx.lineWidth = 2.5; amx.beginPath(); amx.moveTo(x0, y0); amx.lineTo(x1, y1); amx.stroke();
+  });
+  shown.forEach((p, i) => {
+    const [x, y] = aqlXY(p.u[0], p.u[1]);
+    amx.fillStyle = p.phase === 'seed-design' ? '#8be9fd' : '#fff';
+    amx.beginPath(); amx.arc(x, y, i === shown.length - 1 ? 7 : 4, 0, 7); amx.fill();
+  });
+  // Optimum star at the valley floor.
+  const [ox, oy] = aqlXY(map.argmin.x, map.argmin.y);
+  amx.fillStyle = '#fff'; amx.strokeStyle = '#7a4d00'; amx.lineWidth = 1.5;
+  amx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 6 : 14, a = -Math.PI / 2 + i * Math.PI / 5;
+    const x = ox + r * Math.cos(a), y = oy + r * Math.sin(a);
+    i ? amx.lineTo(x, y) : amx.moveTo(x, y);
+  }
+  amx.closePath(); amx.fill(); amx.stroke();
+  amx.fillStyle = 'rgba(255,255,255,0.92)'; amx.font = '15px Georgia';
+  amx.fillText('heavy · still', 10, H - 10); amx.fillText('bright', W - 58, H - 10);
+  amx.fillText('vivid', 10, 22);
+}
+function drawAqlChain() {
+  if (!aqlResult) return;
+  const { qubits, links } = aqlResult.chain;
+  const W = aqlChainCv.width, H = aqlChainCv.height;
+  acx.clearRect(0, 0, W, H);
+  const cy = H * 0.42, R = Math.min(52, W / (qubits.length * 2.4));
+  const xs = qubits.map((_, i) => W * (i + 0.5) / qubits.length);
+  links.forEach((l, i) => {
+    acx.strokeStyle = l.coupling >= 0 ? 'rgba(139,233,253,0.8)' : 'rgba(255,107,107,0.8)';
+    acx.lineWidth = 1 + Math.abs(l.coupling) * 14;
+    acx.beginPath(); acx.moveTo(xs[i], cy); acx.lineTo(xs[i + 1], cy); acx.stroke();
+  });
+  qubits.forEach((q, i) => {
+    const x = xs[i];
+    acx.fillStyle = '#1d1238'; acx.strokeStyle = '#b79cff'; acx.lineWidth = 2;
+    acx.beginPath(); acx.arc(x, cy, R, 0, 7); acx.fill(); acx.stroke();
+    // Excitation arc: how far the drawn angle tips toward |1>.
+    acx.strokeStyle = '#ffd166'; acx.lineWidth = 4;
+    acx.beginPath(); acx.arc(x, cy, R - 5, -Math.PI / 2, -Math.PI / 2 + q.excitation * Math.PI * 2); acx.stroke();
+    // Bloch needle.
+    acx.strokeStyle = '#fff'; acx.lineWidth = 2.5;
+    acx.beginPath(); acx.moveTo(x, cy);
+    acx.lineTo(x + q.bloch.x * (R - 8), cy - q.bloch.z * (R - 8)); acx.stroke();
+    acx.fillStyle = '#fff'; acx.beginPath();
+    acx.arc(x + q.bloch.x * (R - 8), cy - q.bloch.z * (R - 8), 4, 0, 7); acx.fill();
+    acx.fillStyle = '#efe9ff'; acx.font = '15px Georgia'; acx.textAlign = 'center';
+    acx.fillText('q' + i, x, cy - R - 8);
+    acx.font = '14px Georgia';
+    const short = { valence: 'val', lucidity: 'luc', mutation: 'mut', tempo: 'tempo', fog: 'fog', gravity: 'grav' };
+    acx.fillText(short[q.param] || q.param, x, cy + R + 22);
+    acx.fillStyle = '#ffd166';
+    acx.fillText(String(q.value), x, cy + R + 42);
+    acx.textAlign = 'left';
+  });
+}
+function runAql() {
+  const seed = document.getElementById('seed').value || 'dream';
+  aqlModel = AQL.makeEnergyModel(seed);
+  aqlResult = AQL.optimizeDreamSeed(seed, 40);
+  drawAqlChain();
+  const r = aqlResult;
+  document.getElementById('aqlReadout').textContent =
+    `Seed “${r.seed}”: ${r.evaluations} Bayesian evaluations walked the landscape from ` +
+    `energy ${r.path[0].best} to ${r.searchBestEnergy}, polish closed to ${r.energy}. ` +
+    `Flags bracket a valley ${Math.round(r.flags.x.span * 100)}% of the valence axis by ` +
+    `${Math.round(r.flags.y.span * 100)}% of lucidity. Derived dream seed: ${r.derivedSeed}`;
+  const ol = document.getElementById('aqlParams'); ol.innerHTML = '';
+  for (const p of AQL.PARAMS) {
+    const li = document.createElement('li');
+    li.textContent = `${p.label}: ${r.params[p.key]}`;
+    ol.appendChild(li);
+  }
+  document.getElementById('aqlDream').disabled = false;
+  if (aqlAnim) cancelAnimationFrame(aqlAnim);
+  const total = r.path.length, t0 = performance.now();
+  const reveal = (now) => {
+    const upto = Math.max(1, Math.min(total, Math.ceil((now - t0) / 1100 * total)));
+    drawAqlMap(upto);
+    if (upto < total) aqlAnim = requestAnimationFrame(reveal);
+  };
+  aqlAnim = requestAnimationFrame(reveal);
+}
+document.getElementById('aqlRun').onclick = runAql;
+document.getElementById('aqlDream').onclick = () => {
+  if (!aqlResult) return;
+  document.getElementById('seed').value = aqlResult.derivedSeed;
+  start(aqlResult.derivedSeed);
+  document.querySelector('.stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+aqlMapCv.addEventListener('pointerdown', (e) => {
+  if (!aqlResult || !aqlModel) return;
+  const rect = aqlMapCv.getBoundingClientRect();
+  const u0 = (e.clientX - rect.left) / rect.width;
+  const u1 = 1 - (e.clientY - rect.top) / rect.height;
+  const u = aqlResult.unit.slice(); u[0] = u0; u[1] = u1;
+  const p = AQL.paramsFromUnit(u);
+  document.getElementById('aqlReadout').textContent =
+    `Map point: valence ${p.valence}, lucidity ${p.lucidity}, energy ${aqlModel.energyAt(u)} ` +
+    `(valley floor ${aqlResult.map.min}). Run the search again for the full path readout.`;
+});
 addEventListener('resize', fit); fit();
 start(document.getElementById('seed').value);
+runAql();
 requestAnimationFrame(frame);

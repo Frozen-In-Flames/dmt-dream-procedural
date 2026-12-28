@@ -16,6 +16,7 @@ An original procedural dream emulator in the Polyglot Procedural style: zero ass
 - **Diary graph.** Every scene is plotted on lucidity (still to vivid) and valence (heavy to bright) axes with quadrant labels, link edges, diary entries, and statistics. Flashback replays the recorded path in condensed form.
 - **Sound as pattern pool.** Each scene generates a 16-step melodic pattern (scale, root, tempo, waveform from the seed and the dream axes); linking shifts the pattern with the place. Toggle with the Sound button.
 - **Replay:** seed + op log reproduces the exact dream path, the Polyglot Procedural golden-path contract (seed + parameter sheet + op log).
+- **AQL dream map.** The IBM Quantum AQL visualization geometry adapted to dream tuning (`src/aql-map.js`): an Ising-style coupled energy landscape over six dream parameters (valence, lucidity, mutation, tempo, fog, gravity), drawn as a valence-by-lucidity map; a Bayesian search path (Latin-hypercube seed design, Gaussian-process surrogate, expected-improvement acquisition) walking it; flags bracketing the optimum valley; and the qubit chain each parameter drives. "Optimize dream seed" runs 40 evaluations plus pattern polish and derives a tuned seed; "Dream the optimum" dreams it. Tap the map to read energy anywhere. Classical quantum-inspired code: nothing runs on quantum hardware, no IBM/Qiskit dependency, and no quantum speedup is claimed. The energy model is an analytic stand-in for dream quality; the derived seed is what actually dreams.
 
 ## Why
 
@@ -31,7 +32,7 @@ Open `index.html`, or serve the folder with any static server.
 node --test tests/*.test.js
 ```
 
-Tests prove determinism, procedural completeness, heading-relative movement, collision-linking through forms/gates/entities/boundary, hazard waking, spawn clearing, mutation growth, sound-pattern generation, entity roaming, notice/scan facing, diary graph round-trip, op-log replay, and place variety across seeds.
+Tests prove determinism, procedural completeness, heading-relative movement, collision-linking through forms/gates/entities/boundary, hazard waking, spawn clearing, mutation growth, sound-pattern generation, entity roaming, notice/scan facing, diary graph round-trip, op-log replay, place variety across seeds, and the AQL map: landscape determinism and zero valley floor, map argmin at the optimum slice, flag bracketing, GP certainty at observed points, expected-improvement ordering, Bayesian path beating same-budget random search on every tested seed, qubit-chain shape, stable derived seed that generates a real scene, and the no-speedup disclaimer.
 
 ## Quality baselines
 

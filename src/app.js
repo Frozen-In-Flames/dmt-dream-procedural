@@ -27,6 +27,10 @@ let perc = null, ghostForms = [], notePulse = { alpha: 0, hue: 280 };
 // Behind-you mutations are seeded ops in house.opLog, replayable
 // exactly from the initial house (seed + parameter sheet + op log).
 let house = null, inHouse = false, houseFrame = null, mutationTimer = 0, houseNotice = '';
+// Legibility state: the most recent behind-you change stays marked
+// (edge marker + shimmering frame) until the player finds it or it
+// fades; the HUD direction text expires instead of going stale.
+let recentChange = null, houseNoticeAge = 0;
 function refreshHouseFrame() {
   houseFrame = house ? House.houseFrameParams(house, perc, { ...access, notices: percState.notices }) : null;
 }
@@ -63,29 +67,86 @@ function enterScene(nextScene, isStart = false) {
   refreshPerception();
   inHouse = House.shouldEnterHouse(scene, isStart);
   house = inHouse ? House.generateHouse(scene.seed, scene.day, scene.linkIndex, scene) : null;
-  mutationTimer = 3.2; houseNotice = '';
+  mutationTimer = 1.6; houseNotice = ''; recentChange = null;
   refreshHouseFrame();
 }
 function start(seed, day = 1, keepGraph = false) {
-  if (day > 1) percState = Perc.record(percState, 'nextDay');
+  if (day > 1) recordPerc('nextDay');
   enterScene(generateScene(seed, day, 0), true);
   if (!keepGraph) graph = new DiaryGraph();
   graph.record(scene);
   player = { x: 0, z: 14, yaw: 0, pitch: 0.07 };
   dreamLeft = scene.dreamSeconds; awake = false; flash = 0.35; linkCooldown = 0.6; noteIdx = 0;
+  document.getElementById('wake').textContent = 'Wake';
   renderPanel();
-  if (scene.interlude) showInterlude(scene.interlude.lines);
+  if (scene.interlude) showBanner(scene.interlude.lines.join(' · '), 6000);
+  // Afterglow, named out loud: the warmth overlay is already on the
+  // woodwork, the banner tells the player why the return feels warm.
+  if (perc && perc.afterglow > 0.03) {
+    showBanner('Afterglow — the house returns warmer than you left it.', 5600);
+  }
 }
-function showInterlude(lines) {
-  const el = document.getElementById('interlude');
-  el.textContent = lines.join(' · '); el.hidden = false;
-  setTimeout(() => { el.hidden = true; }, 6000);
+// One banner over the dream for everything the player must not miss:
+// notice results, chapter crossings, waking, the warm return. (The
+// element this replaced never existed in the page, so Notice threw
+// and said nothing; the banner is real DOM now.)
+let bannerTimer = null, chapterBannerUntil = 0;
+function showBanner(text, ms = 5200, cls = '') {
+  const el = document.getElementById('banner');
+  if (!el) return;
+  const wait = cls === 'chapter' ? 0 : Math.max(0, chapterBannerUntil - performance.now());
+  const show = () => {
+    el.textContent = text; el.className = cls; el.hidden = false;
+    if (cls === 'chapter') chapterBannerUntil = performance.now() + ms;
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => { el.hidden = true; }, ms);
+  };
+  if (wait > 0) setTimeout(show, wait); else show();
+}
+// Soft directional cue, only when the player turned sound on: a low
+// slide panned toward the change, a rising pair for a chapter.
+function cueSound(kind, pan = 0) {
+  if (!soundOn || !audio) return;
+  const t0 = audio.currentTime;
+  const out = audio.createGain(); out.gain.value = 0.055;
+  let dest = audio.destination;
+  if (audio.createStereoPanner) {
+    const panner = audio.createStereoPanner();
+    panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
+    panner.connect(dest); dest = panner;
+  }
+  out.connect(dest);
+  const tone = (f0, f1, at, dur) => {
+    const osc = audio.createOscillator(), g = audio.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f0, t0 + at);
+    osc.frequency.exponentialRampToValueAtTime(f1, t0 + at + dur);
+    g.gain.setValueAtTime(0.0001, t0 + at);
+    g.gain.exponentialRampToValueAtTime(1, t0 + at + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+    osc.connect(g).connect(out); osc.start(t0 + at); osc.stop(t0 + at + dur + 0.05);
+  };
+  if (kind === 'chapter') { tone(392, 392, 0, 0.5); tone(587, 587, 0.16, 0.7); }
+  else tone(196, 147, 0, 0.65);
+}
+// Every progression verb goes through here so crossing into a new
+// chapter is a moment in play, not a silent badge text change.
+function recordPerc(event) {
+  const before = percState;
+  percState = Perc.record(percState, event);
+  refreshPerception();
+  const ch = Perc.chapterTransition(before, percState);
+  if (ch) {
+    showBanner(`Chapter ${ch.id} · ${ch.name} — ${ch.theme}`, 5200, 'chapter');
+    cueSound('chapter');
+    flash = Math.max(flash, 0.3);
+  }
+  return ch;
 }
 function doLink(hit) {
   const label = hit.label || hit.kind;
   ghostForms = inHouse && house ? house.props.slice(0, 14) : scene.forms.slice(0, 14);
-  percState = Perc.record(percState, hit.kind === 'entity' ? 'entity' : 'link');
-  refreshPerception();
+  recordPerc(hit.kind === 'entity' ? 'entity' : 'link');
   // House targets carry their own link seed; open-dream targets link
   // through the engine. Either way the next scene is deterministic.
   const next = hit.kind === 'boundary'
@@ -99,9 +160,11 @@ function doLink(hit) {
   flash = 0.55; linkCooldown = 0.8; noteIdx = 0; renderPanel();
 }
 function wake(reason) {
-  if (!awake) { percState = Perc.record(percState, 'wake'); refreshPerception(); }
+  if (!awake) recordPerc('wake');
   awake = true;
-  document.getElementById('hud').textContent = `You wake (${reason}). Day ${scene.day} recorded in the diary graph. Next day to dream again.`;
+  document.getElementById('wake').textContent = 'Dream again';
+  document.getElementById('hud').textContent = `You wake (${reason}). Day ${scene.day} recorded in the diary graph. Dream again to return warmer.`;
+  showBanner(`You wake — ${reason}. Dream again when ready; the return is warmer.`, 6400);
 }
 function renderPanel() {
   const place = inHouse && house
@@ -371,6 +434,16 @@ function brushStrokes(pts, seedInt, hue, sat, light, count) {
   }
   ctx.restore();
 }
+// Fresh-change shimmer: the frame that changed while unobserved
+// glows gold for a few seconds so turning around actually pays off.
+// Reduce-flashing / calm makes it a steady outline, never a pulse.
+function shimmerAlpha() {
+  if (!recentChange) return 0;
+  const fade = Math.max(0, 1 - recentChange.age / 9);
+  const keep = 1 - (access.calm ? 0.5 : access.reduceEffects * 0.6);
+  if (access.calm || access.reduceFlashing) return 0.55 * fade * keep;
+  return (0.62 + 0.33 * Math.sin(t * 5)) * fade * keep;
+}
 function drawPainting(p) {
   const mood = houseFrame.mood;
   const cx = p.x + bendX(p.z);
@@ -390,6 +463,9 @@ function drawPainting(p) {
   const frameHue = 42 - mood.dread * 18;
   quad3(plane(0, 0), `hsl(${frameHue},${34 + mood.wonder * 30}%,${16 + mood.light * 16}%)`,
     `hsla(${frameHue},70%,${38 + mood.wonder * 30}%,0.9)`, 2);
+  if (recentChange && recentChange.targetId === p.id) {
+    quad3(plane(-0.14, -0.14), null, `hsla(46,100%,72%,${shimmerAlpha()})`, 3.5);
+  }
   const distort = Math.min(1, p.distortion + houseFrame.effects.geometry * 0.25);
   const inner = quad3(plane(0.22, 0.22),
     `hsl(${(p.hue + mood.hueShift + 360) % 360},${mood.saturation}%,${12 + mood.light * 20}%)`);
@@ -514,6 +590,9 @@ function drawHouseDoor(d) {
   if (center.depth < 0.8 || center.depth > 60) return;
   quad3(plane(-0.16), `hsl(38,${30 + mood.wonder * 26}%,${13 + mood.light * 13}%)`,
     `hsla(42,72%,${40 + mood.wonder * 28}%,0.9)`, 2);
+  if (recentChange && recentChange.targetId === d.id) {
+    quad3(plane(-0.34), null, `hsla(46,100%,72%,${shimmerAlpha()})`, 3.5);
+  }
   if (d.open) {
     const voidHue = (d.hue + mood.hueShift + 360) % 360;
     const inner = quad3(plane(0.05),
@@ -808,8 +887,37 @@ function drawPerceptionOverlays(ents) {
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
 }
+// Gold diamond at the screen edge pointing toward the fresh change
+// while it is outside the view; once it is in view the shimmering
+// frame itself takes over and the marker stands down.
+function drawChangeMarker() {
+  if (!recentChange || !inHouse) return;
+  if (House.isObserved(player, recentChange, 0.55)) return;
+  const cue = House.mutationCue(house,
+    { kind: recentChange.kind, targetId: recentChange.targetId }, player);
+  if (!cue) return;
+  const W = cv.width, H = cv.height;
+  // Keep the marker in the clear area: on phone the right column is
+  // buttons and the bottom band is joystick/HUD/RUN, so a marker
+  // clamped to the raw edge would hide behind the controls.
+  const phone = cv.clientWidth && cv.clientWidth < 700;
+  const xLo = phone ? W * 0.09 : 30, xHi = phone ? W * 0.68 : W - 30;
+  const yLo = phone ? H * 0.16 : 30, yHi = phone ? H * 0.78 : H - 30;
+  const mx = Math.max(xLo, Math.min(xHi, W / 2 + Math.sin(cue.bearing) * W * 0.44));
+  const my = Math.max(yLo, Math.min(yHi, H / 2 - Math.cos(cue.bearing) * H * 0.4));
+  const a = Math.max(0.55, shimmerAlpha());
+  ctx.save();
+  ctx.translate(mx, my); ctx.rotate(cue.bearing);
+  ctx.fillStyle = `hsla(46,100%,72%,${a})`;
+  ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(9, 0); ctx.lineTo(0, 15); ctx.lineTo(-9, 0);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = `hsla(46,100%,84%,${a * 0.8})`; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(0, 0, 22, 0, 7); ctx.stroke();
+  ctx.restore();
+  drawCount++;
+}
 function frame(ts) {
-  const rawDt = lastTs ? (ts - lastTs) / 1000 : 0.016; const dt = Math.min(0.05, rawDt); lastTs = ts;
+  const rawDt = lastTs ? (ts - lastTs) / 1000 : 0.016; const dt = Math.max(0, Math.min(0.05, rawDt)); lastTs = ts;
   fps = fps * 0.95 + (1 / Math.max(dt, 0.001)) * 0.05;
   if (lastTs && dt > 0) { const g = governor.update(dt * 1000); if (g.changed) fit(); }
   if (benchMode) { benchFrames++; benchMs += rawDt * 1000; if (benchFrames === 240) writeBench(); }
@@ -817,6 +925,8 @@ function frame(ts) {
   refreshHouseFrame();
   t += dt * (perc ? perc.timeScale : 1);
   notePulse.alpha = Math.max(0, notePulse.alpha - dt * 1.6);
+  if (recentChange) { recentChange.age += dt; if (recentChange.age > 9) recentChange = null; }
+  if (houseNotice) { houseNoticeAge += dt; if (houseNoticeAge > 7) houseNotice = ''; }
   if (!awake) {
     dreamLeft -= dt;
     if (dreamLeft <= 0) wake('the dream timed out');
@@ -836,9 +946,17 @@ function frame(ts) {
         if (op) {
           house = House.applyOp(house, op);
           graph.ops.push({ op: 'house-mutation', kind: op.kind, targetId: op.targetId, index: op.index });
-          houseNotice = op.kind === 'painting' ? 'A painting changed behind you.'
-            : op.kind === 'door' ? 'A door moved behind you.'
-              : 'The corridor is longer than it was.';
+          // Name the direction, mark the spot, pan the cue: a change
+          // the player cannot locate is a change they never see.
+          const cue = House.mutationCue(house, op, player);
+          if (cue) {
+            houseNotice = cue.text; houseNoticeAge = 0;
+            recentChange = { ...cue, age: 0 };
+            cueSound('mutation', Math.sin(cue.bearing));
+            if (op.index === 0) {
+              showBanner(`${cue.text} Follow the gold marker at the screen edge; the changed frame shimmers.`, 6400);
+            }
+          }
           refreshHouseFrame();
           renderPanel();
         }
@@ -891,6 +1009,7 @@ function frame(ts) {
     for (const d of drawables) d.fn();
   }
   drawPerceptionOverlays(ents);
+  drawChangeMarker();
   // crosshair + HUD
   ctx.strokeStyle = `rgba(255,255,255,${0.85 * (1 - (perc ? perc.egoDissolve : 0))})`; ctx.lineWidth = 1.5;
   if (perc) for (let i = 0; i < perc.identityFragments; i++) {
@@ -918,10 +1037,15 @@ function frame(ts) {
     document.querySelector('.game-title').style.opacity = hudAlpha;
   }
   if (debugMode) {
+    const bannerEl = document.getElementById('banner');
     window.__dmtState = { inHouse, mood: house ? house.mood.name : null,
       room: house ? House.roomAt(house, player.z).name : null,
       ops: house ? house.opLog.length : 0, drawCount, fps: Math.round(fps),
-      stability: houseFrame ? houseFrame.stability : null };
+      stability: houseFrame ? houseFrame.stability : null,
+      chapter: perc ? perc.chapter : null, awake,
+      banner: bannerEl && !bannerEl.hidden ? bannerEl.textContent : null,
+      houseNotice: houseNotice || null,
+      recentChange: recentChange ? recentChange.targetId : null };
   }
   if (!window.__dmtReady) {
     window.__dmtReady = true;
@@ -971,19 +1095,22 @@ function doScan() {
   const hit = inHouse && house
     ? House.scanHouse(house, player, awareEntities())
     : scanTarget(scene, player, awareEntities());
-  percState = Perc.record(percState, 'notice');
-  refreshPerception(); refreshHouseFrame(); renderPerception();
-  if (!hit) { showInterlude(['Nothing in focus. Turn toward a shape or a creature and notice it.']); return; }
+  recordPerc('notice');
+  refreshHouseFrame(); renderPerception();
+  if (!hit) { showBanner('Nothing in focus. Turn toward a shape or a creature and notice it.'); return; }
   if (perc.glyphs > 0.15) {
-    percState = Perc.record(percState, 'glyph');
-    showInterlude([`${hit.label} answers: ${Perc.glyphFor(hit.label + hit.detail)} (${hit.detail}, ${hit.distance}m). Touch it to link.`]);
+    recordPerc('glyph');
+    showBanner(`${hit.label} answers: ${Perc.glyphFor(hit.label + hit.detail)} (${hit.detail}, ${hit.distance}m). Touch it to link.`);
   } else {
-    showInterlude([`${hit.label} — ${hit.detail} (${hit.distance}m). Touch it to link.`]);
+    showBanner(`${hit.label} — ${hit.detail} (${hit.distance}m). Touch it to link.`);
   }
 }
 document.getElementById('scan').onclick = doScan;
 document.getElementById('wake').onclick = () => {
-  if (!awake) { percState = Perc.record(percState, 'wake'); refreshPerception(); }
+  // Wake records the wake, then dreams again into the afterglow;
+  // when already awake (hazard/timer) the button reads Dream again
+  // and simply returns.
+  if (!awake) recordPerc('wake');
   start(document.getElementById('seed').value || 'dream');
 };
 document.getElementById('nextDay').onclick = () => start(document.getElementById('seed').value || 'dream', scene.day + 1, true);

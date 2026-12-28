@@ -3,7 +3,6 @@ header{padding:16px 20px 4px;order:0}h1{margin:0;font-size:30px;letter-spacing:.
 .controls-wrap{order:2;padding:8px 20px 4px}
 .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}input,button,select{background:#1d1238;color:#efe9ff;border:1px solid #6b4fd8;border-radius:8px;padding:8px 12px}
 button{cursor:pointer}button:hover{background:#2c1a55}.keys{opacity:.7;font-size:13px}
-#interlude{font-style:italic;color:#ffd166}
 main{display:flex;gap:18px;flex-wrap:wrap;padding:12px 20px 8px;order:1}
 .stage{position:relative;flex:1 1 560px;max-width:960px}
 #dream{width:100%;display:block;border:1px solid #6b4fd8;border-radius:14px;background:#000;touch-action:none;cursor:grab}
@@ -81,7 +80,10 @@ body.inspect-open .stage{height:72dvh}
 #inspectBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));min-height:44px;padding:10px 16px;background:rgba(20,11,44,.72);border-radius:999px;z-index:5}
 .quick-actions{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(108px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;z-index:5}
 .quick-actions button{min-height:44px;min-width:96px;background:rgba(20,11,44,.72);border-radius:999px}
-#interlude{position:absolute;left:50%;top:21%;transform:translateX(-50%);max-width:86%;margin:0;padding:10px 16px;background:rgba(20,11,44,.78);border:1px solid rgba(255,209,102,.55);border-radius:14px;text-align:center;pointer-events:none;z-index:4}
+#banner{position:absolute;left:50%;top:19%;transform:translateX(-50%);width:max-content;max-width:min(86%,560px);margin:0;padding:10px 16px;background:rgba(20,11,44,.82);border:1px solid rgba(255,209,102,.55);border-radius:14px;text-align:center;pointer-events:none;z-index:4;font-style:italic;color:#ffd166;font-size:15px;line-height:1.4;text-shadow:0 1px 8px #000}
+#banner[hidden]{display:none}
+#banner.chapter{font-size:19px;font-style:normal;letter-spacing:.03em;padding:14px 22px;border-color:rgba(255,209,102,.9);background:rgba(28,16,58,.88)}
+@media (max-width:700px){#banner{top:17%;font-size:14px}#banner.chapter{font-size:17px}}
 .game-hud{position:absolute;left:14px;right:14px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center;pointer-events:none;text-shadow:0 1px 10px #000;z-index:4}
 #hud{font-size:13px;font-weight:bold;background:rgba(11,6,24,.55);border-radius:999px;padding:4px 12px;max-width:100%}
 .game-hud .hint{font-size:12px;opacity:.88}

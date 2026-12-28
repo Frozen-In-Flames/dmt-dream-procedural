@@ -217,3 +217,31 @@ test('entering the house is seeded; the threshold always starts inside', () => {
   assert.equal(H.shouldEnterHouse(interior), true);
   assert.equal(H.shouldEnterHouse(scene), H.shouldEnterHouse(scene), 'seeded, stable');
 });
+
+test('mutation cue names where the change happened, body-relative', () => {
+  const a = house();
+  const player = { x: 0, z: 14, yaw: 0 }; // spawn, facing the far door (-Z)
+  const south = a.paintings.find((p) => p.wall === 'south');
+  const behind = H.mutationCue(a,
+    { op: 'house-mutation', kind: 'painting', targetId: south.id }, player);
+  assert.match(behind.direction, /behind you/, 'foyer painting is behind the spawn');
+  assert.match(behind.text, /^A painting changed behind you/);
+  assert.ok(behind.distance > 0 && Math.abs(behind.bearing) > Math.PI / 2);
+  // Turn around and the same painting is ahead: the cue follows the body.
+  const turned = H.mutationCue(a,
+    { op: 'house-mutation', kind: 'painting', targetId: south.id },
+    { ...player, yaw: Math.PI });
+  assert.match(turned.direction, /ahead of you|to your/);
+  assert.ok(Math.abs(turned.bearing) < Math.PI / 2, 'turned around, it is in front of the body');
+  // A planned op always cues to its unobserved target, whatever the kind.
+  for (const yaw of [0, 1.3, Math.PI, -2.2]) {
+    const p = { x: 0, z: 2, yaw };
+    const op = H.planMutation(a, p);
+    if (!op) continue;
+    const cue = H.mutationCue(H.applyOp(a, op), op, p);
+    assert.equal(cue.targetId, op.targetId);
+    assert.ok(cue.text.length > 18 && cue.distance >= 0);
+    assert.ok(Math.abs(cue.bearing) > 0.2, 'cue never claims an unobserved change is dead ahead');
+  }
+  assert.equal(H.mutationCue(a, { kind: 'painting', targetId: 'nope' }, player), null);
+});

@@ -93,7 +93,7 @@
     existential: 'A faint unease in the first room; strongest in heavy-valence dreams: the vignette constricts.',
     mystical: 'Reach Transformed perception (score 14); strongest bright and vivid: light gathers.',
     absurdity: 'Visible in the first room: forms and paintings wobble and rehearse poses.',
-    afterglow: 'Wake (button, hazard, or timer), then dream again: the return is warmer.',
+    afterglow: 'Wake (button, hazard, or timer), then tap Dream again: a banner names the afterglow and the return is visibly warmer.',
   };
   EFFECTS.forEach((e) => { e.trigger = TRIGGERS[e.id]; });
 
@@ -119,6 +119,13 @@
   // Chapter follows perception, with waking into a new day never regressing.
   function chapterFor(state) {
     return clamp(levelFor(state) + 1, 1, 5);
+  }
+  // The chapter a record() call just entered, or null. The app turns
+  // this into a visible transition moment instead of a silent badge
+  // text change the player never notices.
+  function chapterTransition(before, after) {
+    const from = chapterFor(before), to = chapterFor(after);
+    return to > from ? CHAPTERS[to - 1] : null;
   }
   function record(state, event) {
     const next = { ...state };
@@ -224,5 +231,5 @@
     };
   }
 
-  return { SYSTEMS, CHAPTERS, LEVELS, LEVEL_THRESHOLDS, EFFECTS, TRIGGERS, createState, score, levelFor, nextLevelInfo, chapterFor, record, normalizeSettings, emotionalState, glyphFor, effectIntensity, frameParams };
+  return { SYSTEMS, CHAPTERS, LEVELS, LEVEL_THRESHOLDS, EFFECTS, TRIGGERS, createState, score, levelFor, nextLevelInfo, chapterFor, chapterTransition, record, normalizeSettings, emotionalState, glyphFor, effectIntensity, frameParams };
 });

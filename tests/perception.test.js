@@ -158,3 +158,24 @@ test('every effect names how a player sees it; next framework is surfaced', () =
   for (let i = 0; i < 4; i++) s = P.record(s, 'link');
   assert.equal(P.nextLevelInfo(s).nextAt, null, 'all frameworks revealed at score 14');
 });
+
+test('chapter transition fires exactly when a framework is crossed', () => {
+  let s = P.createState();
+  assert.equal(P.chapterTransition(s, P.record(s, 'notice')), null,
+    'one notice stays in chapter 1');
+  s = P.record(s, 'notice');
+  const ch2 = P.chapterTransition(s, P.record(s, 'notice'));
+  assert.equal(ch2.id, 2);
+  assert.equal(ch2.name, 'The Infinite');
+  // Earning everything crosses each chapter once, in order, never back.
+  const seen = [];
+  let state = P.createState();
+  for (const e of ['notice', 'notice', 'link', 'link', 'link', 'link', 'link', 'wake', 'link']) {
+    const next = P.record(state, e);
+    const ch = P.chapterTransition(state, next);
+    if (ch) seen.push(ch.id);
+    state = next;
+  }
+  assert.deepEqual(seen, [2, 3, 4, 5]);
+  assert.equal(P.chapterTransition(state, state), null, 'no moment without a crossing');
+});

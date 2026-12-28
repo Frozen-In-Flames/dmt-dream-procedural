@@ -325,6 +325,44 @@
     return ops.reduce((h, op) => applyOp(h, op), clone(initialHouse));
   }
 
+  // Where a behind-you change happened, in body-relative words. A
+  // mutation the player cannot locate is a mutation they never see:
+  // the cue names the direction, and the app points a marker at it
+  // and shimmers the changed frame until it is found. Bearing is
+  // radians from straight ahead, positive to the player's right
+  // (forward = -Z rotated by yaw, right = +X rotated by yaw, the
+  // same convention as movement and viewDot).
+  function mutationCue(house, op, player) {
+    let target = null;
+    if (op.kind === 'painting') target = house.paintings.find((p) => p.id === op.targetId);
+    else if (op.kind === 'door') target = house.doors.find((d) => d.id === op.targetId);
+    else if (op.kind === 'corridor') {
+      const room = house.rooms.find((r) => r.id === op.targetId);
+      if (room) target = { id: room.id, x: 0, z: (room.z0 + room.z1) / 2 };
+    }
+    if (!target) return null;
+    const dx = target.x - player.x, dz = target.z - player.z;
+    const distance = Math.hypot(dx, dz);
+    const fwd = dx * -Math.sin(player.yaw) + dz * -Math.cos(player.yaw);
+    const right = dx * Math.cos(player.yaw) + dz * -Math.sin(player.yaw);
+    const bearing = Math.atan2(right, fwd);
+    const deg = Math.abs(bearing * 180 / Math.PI);
+    const side = bearing >= 0 ? 'right' : 'left';
+    const where = deg < 14 ? 'ahead of you'
+      : deg < 40 ? `ahead of you to the ${side}`
+        : deg < 95 ? `to your ${side}`
+          : deg < 150 ? `behind you to the ${side}`
+            : 'behind you';
+    const what = op.kind === 'painting' ? 'A painting changed'
+      : op.kind === 'door' ? 'A door moved' : 'The corridor shifted';
+    return {
+      kind: op.kind, targetId: op.targetId,
+      x: round(target.x), z: round(target.z),
+      distance: round(distance, 1), bearing: round(bearing),
+      direction: where, text: `${what} ${where}.`,
+    };
+  }
+
   // Walls hold you; doors, paintings, props, and entities link you;
   // the stairwell wakes you. Same verbs as the open dream.
   function clampToHouse(house, player) {
@@ -353,7 +391,7 @@
     }
     for (const p of house.paintings) {
       if (Math.abs(player.x - p.x) < 1.7 && Math.abs(player.z - p.z) < p.width / 2 + 0.5) {
-        return { kind: 'painting', id: p.id, label: `a ${p.state} painting of a ${p.motif}`, linkSeed: p.linkSeed };
+        return { kind: 'painting', id: p.id, label: `${p.state === 'intact' ? 'an' : 'a'} ${p.state} painting of a ${p.motif}`, linkSeed: p.linkSeed };
       }
     }
     for (const f of house.props) {
@@ -374,7 +412,7 @@
       if (!best || d < best.distance) best = { label, detail, distance: round(d, 1) };
     };
     for (const p of house.paintings) {
-      consider(p.x, p.z, `a ${p.state} painting of a ${p.motif}`,
+      consider(p.x, p.z, `${p.state === 'intact' ? 'an' : 'a'} ${p.state} painting of a ${p.motif}`,
         p.state === 'melted' ? 'its colours are still deciding where to stop'
           : p.state === 'changed' ? 'it was not this picture a moment ago'
             : p.state === 'distorted' ? 'the frame is honest; the picture is not'
@@ -459,7 +497,7 @@
   return {
     BOUNDS, ROOM_NAMES, MOTIFS, PAINTING_STATES,
     generateHouse, shouldEnterHouse, roomAt, moodFor, stabilityFor,
-    viewDot, isObserved, planMutation, applyOp, replayHouse,
+    viewDot, isObserved, planMutation, applyOp, replayHouse, mutationCue,
     clampToHouse, collideHouse, scanHouse, houseFrameParams,
   };
 });

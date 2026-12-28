@@ -48,7 +48,32 @@ Fixes shipped with this audit:
 | Existential fear | Unease in the first room; constricting vignette in heavy-valence dreams | Heavy-scene fear test (>0.5); deep-heavy screenshot |
 | Mystical transcendence | Score 14; light gathers, peaking bright and vivid, chandeliers first | Bright-scene transcendence test (>0.5); deep-bright screenshot |
 | Absurdity | Visible in the first room: forms and paintings wobble and rehearse poses | Fresh-state test; first-screen screenshot |
-| Emotional afterglow | Wake (button, stairwell, or timer), then dream again: the return is warmer | Afterglow-only-after-waking test; Wake button records the wake |
+| Emotional afterglow | Wake (button, stairwell, or timer), then tap Dream again: a banner names the afterglow and the return is warmer | Afterglow-only-after-waking test; Wake button records the wake; headless phone run shows the banner |
+
+## Legibility pass (Dec 28, 2026, after real-iPhone play to Ch. 5)
+
+Defect found by audit: the banner element Notice wrote to did not
+exist in the page, so noticing threw and said nothing in play, even
+though progression recorded. Chapter crossings changed only badge
+text, behind-you changes were a stale HUD line with no direction,
+and waking left no named route back. Fixes, all perceptible inside
+the first minutes on phone:
+
+- A real banner over the dream carries notice results, chapter
+  crossings (chapter name + theme, rising cue when sound is on),
+  waking, and the afterglow return. The Wake button renames itself
+  Dream again while awake.
+- Behind-you changes name their body-relative direction in the HUD
+  (expiring, not stale), point a gold edge marker at the change
+  while it is out of view, shimmer the changed painting/door frame
+  gold for a few seconds once faced (steady outline under
+  reduce-flashing/calm), and pan a soft cue toward it when sound is
+  on. The first change of a run explains the marker in the banner.
+- Pure logic is unit-tested: `mutationCue` direction/bearing cases
+  and `chapterTransition` firing exactly on framework crossings
+  (54 tests total). Visual proof: `proof/house/legibility-*.png`
+  phone screenshots (notice banner, chapter banner, change marker,
+  afterglow return) from headless Chromium, visually checked.
 
 Automated proof: `node --test tests/*.test.js` includes
 first-minutes reachability (five effects above 0.15 at spawn, all

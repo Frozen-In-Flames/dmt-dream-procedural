@@ -1,22 +1,30 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>DMT Dream Procedural</title>
 <link rel="stylesheet" href="styles.css"></head>
 <body>
 <header>
   <h1>DMT Dream Procedural</h1>
-  <p class="sub">An original procedural dream emulator. Zero assets: seed in, surreal world out. Touch an entity to link deeper.</p>
+  <p class="sub">An original procedural dream emulator. Zero assets: seed in, surreal world out. There is no objective. Walk, notice, and touch anything — a wall, a creature, a threshold — to link somewhere impossible.</p>
   <div class="controls">
     <label>Seed <input id="seed" value="frozen-in-flames"></label>
     <button id="wake">Wake / restart dream</button>
     <button id="nextDay">Next day</button>
+    <button id="flashback">Flashback</button>
+    <button id="scan">Notice (F)</button>
+    <button id="sound">Sound: off</button>
     <span id="hud"></span>
   </div>
-  <p class="keys">Move: W A S D / arrows &nbsp;·&nbsp; Touch entity: walk into it or tap it &nbsp;·&nbsp; Artistic dream simulation only.</p>
+  <p class="keys">Move W A S D · drag to look · Shift run · ← → turn · R look behind · F notice/scan · mobile: left joystick + drag right side to look · Artistic dream simulation only.</p>
+  <p id="interlude" hidden></p>
 </header>
 <main>
-  <canvas id="dream" width="960" height="540" aria-label="Procedural dream world"></canvas>
+  <div class="stage">
+    <canvas id="dream" width="960" height="540" aria-label="Procedural dream world, first person"></canvas>
+    <div id="joystick" aria-label="Move joystick"><div id="knob"></div></div>
+    <button id="runBtn" aria-label="Run">RUN</button>
+  </div>
   <aside>
     <h2 id="sceneName"></h2>
     <p id="diaryNow"></p>

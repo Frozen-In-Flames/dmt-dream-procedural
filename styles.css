@@ -1,8 +1,15 @@
 *{box-sizing:border-box}body{margin:0;font-family:Georgia,serif;background:#0b0618;color:#efe9ff}
-header{padding:16px 20px 4px}h1{margin:0;font-size:30px;letter-spacing:.04em}.sub{opacity:.85;max-width:760px}
+header{padding:16px 20px 4px}h1{margin:0;font-size:30px;letter-spacing:.04em}.sub{opacity:.85;max-width:820px;line-height:1.45}
 .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}input,button{background:#1d1238;color:#efe9ff;border:1px solid #6b4fd8;border-radius:8px;padding:8px 12px}
 button{cursor:pointer}button:hover{background:#2c1a55}.keys{opacity:.7;font-size:13px}
+#interlude{font-style:italic;color:#ffd166}
 main{display:flex;gap:18px;flex-wrap:wrap;padding:12px 20px 24px}
-#dream{flex:1 1 560px;max-width:960px;width:100%;border:1px solid #6b4fd8;border-radius:14px;background:#000;touch-action:none}
+.stage{position:relative;flex:1 1 560px;max-width:960px}
+#dream{width:100%;display:block;border:1px solid #6b4fd8;border-radius:14px;background:#000;touch-action:none;cursor:grab}
+#dream:active{cursor:grabbing}
+#joystick{position:absolute;left:18px;bottom:18px;width:112px;height:112px;border-radius:50%;border:2px solid rgba(183,156,255,.7);background:rgba(20,11,44,.45);touch-action:none;display:none}
+#knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(183,156,255,.85)}
+#runBtn{position:absolute;right:18px;bottom:34px;border-radius:50%;width:74px;height:74px;display:none;touch-action:none}
+@media (pointer:coarse){#joystick,#runBtn{display:block}}
 aside{flex:1 1 300px;max-width:380px}aside h2{margin-top:0}#graph{background:#140b2c;border:1px solid #46307e;border-radius:12px;max-width:100%}
 #diary{padding-left:20px;font-size:14px;line-height:1.45}.axes{font-size:12px;opacity:.7}#hud{font-weight:bold}

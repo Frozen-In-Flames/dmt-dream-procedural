@@ -1,23 +1,26 @@
 # DMT Dream Procedural
 
-An original procedural dream emulator in the Polyglot Procedural style: zero assets, seed in, surreal world out.
+An original procedural dream emulator in the Polyglot Procedural style: zero assets, seed in, surreal world out. First person, no objective, no inventory. Travelling and noticing is the play.
 
 **Live demo:** https://frozen-in-flames.github.io/dmt-dream-procedural/
 
 ## What it does
 
-- Generates deterministic surreal dream scenes from a seed: biome, palette, 42-71 procedural forms, entities, gravity, tempo, fog, and a diary entry. Same seed + day + link index always reproduces the same dream.
-- Entities (watchers, gardeners, couriers, choirs, cartographers, gatekeepers, weavers, archivists) inhabit each scene. Walk into one or tap it to **link**: a deterministic teleport into a new scene derived from that entity.
-- A **diary graph** records every scene on two axes, lucidity (still to vivid) and valence (heavy to bright), with nodes, link edges, statistics, and serialization.
+- **First-person movement** on every device: W A S D heading-relative move/strafe, drag to look (yaw + pitch), Shift to run, arrow keys turn, R looks behind, F notices/scans what you face. Mobile gets a left joystick, drag-look, and a RUN button.
+- **Collision is the route.** Touching anything — a wall-like form, a roaming entity, a glowing threshold gate, even the edge of the world — links the dream deterministically into a new scene derived from what you touched. Falling into a pit hazard ends the dream early.
+- **Places recur, surfaces mutate.** 16 original place archetypes (village, street, works, shore, field, plaza, interior, void) return across days, but palettes and surfaces swap more often the more days and links accumulate. The horizon itself starts to wobble as mutation rises.
+- **A dream is time-boxed.** Ten minutes, then you wake; the day is recorded and the next day dreams differently. Occasional days open with a short poem interlude instead of free exploration.
+- **Diary graph.** Every scene is plotted on lucidity (still to vivid) and valence (heavy to bright) axes with quadrant labels, link edges, diary entries, and statistics. Flashback replays the recorded path in condensed form.
+- **Sound as pattern pool.** Each scene generates a 16-step melodic pattern (scale, root, tempo, waveform from the seed and the dream axes); linking shifts the pattern with the place. Toggle with the Sound button.
 - **Replay:** seed + op log reproduces the exact dream path, the Polyglot Procedural golden-path contract (seed + parameter sheet + op log).
 
 ## Why
 
-Dream exploration as a math system instead of stored content: the world is a function, the diary is its trace, and linking is graph traversal. No two seeds dream alike, and every dream is reproducible and shareable by seed alone.
+Dream exploration as a math system instead of stored content: the world is a function, collision is graph traversal, the diary is its trace. No two seeds dream alike, and every dream is reproducible and shareable by seed alone. It runs in any browser; the renderer-independent engine core (`src/engine.js`) is portable to other Polyglot Procedural session types, including XR.
 
 ## Run
 
-Open `index.html`, or serve the folder with any static server. Move with W A S D / arrows; touch an entity to link deeper; change the seed to dream differently; Next day advances the dream calendar.
+Open `index.html`, or serve the folder with any static server.
 
 ## Test
 
@@ -25,8 +28,8 @@ Open `index.html`, or serve the folder with any static server. Move with W A S D
 node --test tests/*.test.js
 ```
 
-Tests prove determinism, procedural completeness, entity linking, diary graph round-trip, op-log replay, and biome variety across seeds.
+Tests prove determinism, procedural completeness, heading-relative movement, collision-linking through forms/gates/entities/boundary, hazard waking, spawn clearing, mutation growth, sound-pattern generation, entity roaming, notice/scan facing, diary graph round-trip, op-log replay, and place variety across seeds.
 
 ## Limits
 
-Artistic dream simulation only. All names, biomes, entities, text, and geometry are original and generated; no third-party assets, characters, or text are used. Rendering is a dependency-free canvas projection, not a full 3D engine session; the engine core (`src/engine.js`) is renderer-independent and portable to other Polyglot Procedural session types.
+Artistic dream simulation only. All names, places, entities, text, sound patterns, and geometry are original and generated; no third-party assets, characters, or text are used. Rendering is a dependency-free first-person canvas projection, not a full 3D engine session.

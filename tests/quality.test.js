@@ -60,3 +60,14 @@ test('tier numbers match the shared estate baseline contract', () => {
     [ry.targetFps, ry.maxInternalWidth, ry.maxInternalHeight, ry.maxDrawCalls, ry.maxTriangles, ry.shadowMapSize],
     [60, 1920, 1080, 1000, 2000000, 2048]);
 });
+
+test('governor does not floor at 55fps and recovers near 60fps (60Hz display)', () => {
+  const rk = Q.TIERS['rk3588'];
+  const g = new Q.ScaleGovernor(rk);
+  for (let i = 0; i < 600; i++) g.update(18.2); // sustained ~55fps
+  assert.strictEqual(g.scale, rk.scale.start, '55fps is not overload');
+  const g2 = new Q.ScaleGovernor(rk);
+  g2.scale = rk.scale.min;
+  for (let i = 0; i < 900; i++) g2.update(16.7); // sustained 60fps
+  assert.ok(g2.scale > rk.scale.min, 'scale recovers at target frame rate');
+});

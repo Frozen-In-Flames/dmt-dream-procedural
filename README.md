@@ -6,7 +6,10 @@ An original procedural dream emulator in the Polyglot Procedural style: zero ass
 
 ## What it does
 
-- **First-person movement** on every device: W A S D heading-relative move/strafe, drag to look (yaw + pitch), Shift to run, arrow keys turn, R looks behind, F notices/scans what you face. Mobile gets a left joystick, drag-look, and a RUN button.
+- **First-person movement** on every device: W A S D heading-relative move/strafe, drag to look (yaw + pitch), Shift to run, arrow keys turn, R looks behind, F notices/scans what you face. Mobile gets a left joystick, drag-look, and a RUN button, and the
+  dream itself is the first screen on a phone (compact header, tall
+  stage, controls below), with a boot watchdog that offers a fresh
+  reload instead of ever sitting on a loading screen.
 - **Collision is the route.** Touching anything — a wall-like form, a roaming entity, a glowing threshold gate, even the edge of the world — links the dream deterministically into a new scene derived from what you touched. Falling into a pit hazard ends the dream early.
 - **Places recur, surfaces mutate.** 16 original place archetypes (village, street, works, shore, field, plaza, interior, void) return across days, but palettes and surfaces swap more often the more days and links accumulate. The horizon itself starts to wobble as mutation rises.
 - **A dream is time-boxed.** Ten minutes, then you wake; the day is recorded and the next day dreams differently. Occasional days open with a short poem interlude instead of free exploration.

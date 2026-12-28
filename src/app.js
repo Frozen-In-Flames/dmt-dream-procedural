@@ -83,7 +83,10 @@ function toCam(x, y, z) {
   const cz = dx * sin + dz * cos; // negative ahead
   const depth = -cz;
   const horizon = cv.height * 0.52 + player.pitch * cv.height * 0.7 + Math.sin(t * 1.7) * scene.mutation * 7;
-  const f = cv.height * 0.95;
+  // Focal length: landscape keeps the original framing; portrait widens
+  // the horizontal field instead of cropping the dream to a slit.
+  const aspect = cv.width / Math.max(cv.height, 1);
+  const f = cv.height * 0.95 * Math.min(1, Math.sqrt(aspect / 1.78));
   return { depth, sx: cv.width / 2 + (cx / Math.max(depth, 0.1)) * f, sy: horizon - (y / Math.max(depth, 0.1)) * f, f };
 }
 function drawGround() {
@@ -236,6 +239,11 @@ function frame(ts) {
     ? document.getElementById('hud').textContent
     : `Day ${scene.day} · ${scene.biome} · dream ${mm}:${ss} · ${Math.round(fps)} fps · ${quality.tier.id} ${cv.width}x${cv.height} scale ${governor.scale} · draws ${drawCount}/${quality.tier.maxDrawCalls} · touch anything to link`;
   if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.7})`; ctx.fillRect(0, 0, cv.width, cv.height); flash -= dt * 1.8; }
+  if (!window.__dmtReady) {
+    window.__dmtReady = true;
+    clearTimeout(window.__dmtBootTimer);
+    const boot = document.getElementById('boot'); if (boot) boot.hidden = true;
+  }
   requestAnimationFrame(frame);
 }
 
@@ -297,12 +305,22 @@ document.getElementById('flashback').onclick = () => {
   };
   step();
 };
-// Responsive canvas, capped for performance.
+// Responsive canvas, capped for performance. On a portrait phone the
+// stage is tall (the dream is the first screen) and the internal render
+// target is 720 wide before the tier cap: a 350px CSS box at scale 0.85
+// used to render 173x97 and stretch it blurry across the phone.
 function fit() {
-  const cssW = Math.max(320, Math.min(cv.parentElement.clientWidth - 4, 1280));
-  const r = Q.fitResolution(cssW, cssW * 0.5625, quality.tier, governor.scale, devicePixelRatio || 1);
-  cv.width = r.width; cv.height = r.height;
-  cv.style.width = cssW + 'px'; cv.style.height = Math.round(cssW * 0.5625) + 'px';
+  const stageW = cv.parentElement.clientWidth || innerWidth;
+  const cssW = Math.max(280, Math.min(stageW - 4, 1280));
+  const portraitPhone = innerWidth < 700 && innerHeight > innerWidth;
+  const cssH = portraitPhone
+    ? Math.min(Math.round(innerHeight * 0.62), Math.round(cssW * 1.3))
+    : Math.round(cssW * 0.5625);
+  const renderW = cssW < 640 ? 720 : cssW;
+  const renderH = renderW * (cssH / cssW);
+  const r = Q.fitResolution(renderW, renderH, quality.tier, governor.scale, devicePixelRatio || 1);
+  if (cv.width !== r.width || cv.height !== r.height) { cv.width = r.width; cv.height = r.height; }
+  cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px';
 }
 function writeBench() {
   const avgMs = benchMs / benchFrames, avgFps = 1000 / avgMs;

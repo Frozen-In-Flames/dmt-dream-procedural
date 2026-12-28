@@ -30,9 +30,12 @@ all three repos, enforced by tests.
   hardware gets the RK3588 floor**. The baseline is the guarantee;
   headroom must be proven, never assumed.
 - A dynamic-resolution governor watches EMA frame time with a
-  hysteresis band and cooldown: sustained overload steps render scale
-  down (fast), sustained headroom steps it back up (slow), one spike
-  moves nothing. Scale never leaves the tier's range.
+  hysteresis band and cooldown: sustained overload (EMA frame time
+  above 1.25x budget, under 48 fps at the 60 fps target) steps render
+  scale down, near-target frame time (under 1.02x budget) steps it back
+  up, one spike moves nothing. Scale never leaves the tier's range.
+  The band must straddle a 60 Hz display's 16.7 ms frame, or scale can
+  step down and never recover.
 - The HUD shows tier, fps, internal resolution, scale, and draw
   calls / triangles against budget, live.
 

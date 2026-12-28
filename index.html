@@ -2,27 +2,17 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>DMT Dream Procedural</title>
-<link rel="stylesheet" href="styles.css"></head>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%236b4fd8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261228c"></head>
 <body>
 <header>
   <h1>DMT Dream Procedural</h1>
   <p class="sub">An original procedural dream emulator. Zero assets: seed in, surreal world out. There is no objective. Walk, notice, and touch anything — a wall, a creature, a threshold — to link somewhere impossible.</p>
-  <div class="controls">
-    <label>Seed <input id="seed" value="frozen-in-flames"></label>
-    <button id="wake">Wake / restart dream</button>
-    <button id="nextDay">Next day</button>
-    <button id="flashback">Flashback</button>
-    <button id="scan">Notice (F)</button>
-    <button id="sound">Sound: off</button>
-    <label>Quality <select id="quality"><option value="auto">Auto</option><option value="rk3588">RK3588 baseline</option><option value="ryzen-mini">Ryzen mini-PC</option></select></label>
-    <span id="hud"></span>
-  </div>
-  <p class="keys">Move W A S D · drag to look · Shift run · ← → turn · R look behind · F notice/scan · mobile: left joystick + drag right side to look · Artistic dream simulation only.</p>
-  <p id="interlude" hidden></p>
 </header>
 <main>
   <div class="stage">
     <canvas id="dream" width="960" height="540" aria-label="Procedural dream world, first person"></canvas>
+    <div id="boot">Entering the dream…</div>
     <div id="joystick" aria-label="Move joystick"><div id="knob"></div></div>
     <button id="runBtn" aria-label="Run">RUN</button>
   </div>
@@ -37,7 +27,30 @@
     <p id="stats"></p>
   </aside>
 </main>
-<script src="src/engine.js"></script>
-<script src="src/quality.js"></script>
-<script src="src/app.js"></script>
+<section class="controls-wrap">
+  <div class="controls">
+    <label>Seed <input id="seed" value="frozen-in-flames"></label>
+    <button id="wake">Wake / restart dream</button>
+    <button id="nextDay">Next day</button>
+    <button id="flashback">Flashback</button>
+    <button id="scan">Notice (F)</button>
+    <button id="sound">Sound: off</button>
+    <label>Quality <select id="quality"><option value="auto">Auto</option><option value="rk3588">RK3588 baseline</option><option value="ryzen-mini">Ryzen mini-PC</option></select></label>
+    <span id="hud"></span>
+  </div>
+  <p class="keys">Move W A S D · drag to look · Shift run · ← → turn · R look behind · F notice/scan · mobile: left joystick + drag right side to look · Artistic dream simulation only.</p>
+  <p id="interlude" hidden></p>
+</section>
+<script>
+  // Boot watchdog: never sit on a loading screen. If the dream has not
+  // rendered its first frame in 6s, say so and offer a cache-busting reload.
+  window.__dmtBootTimer = setTimeout(function () {
+    if (window.__dmtReady) return;
+    var el = document.getElementById('boot');
+    if (el) el.innerHTML = 'The dream did not start. <a href="' + location.pathname + '?fresh=' + Date.now() + '">Tap to reload it fresh</a>';
+  }, 6000);
+</script>
+<script src="src/engine.js?v=20261228c"></script>
+<script src="src/quality.js?v=20261228c"></script>
+<script src="src/app.js?v=20261228c"></script>
 </body></html>

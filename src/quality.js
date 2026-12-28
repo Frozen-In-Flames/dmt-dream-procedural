@@ -81,9 +81,12 @@
       if (this.cooldown > 0) this.cooldown--;
       let changed = false;
       if (this.frames > 30 && this.cooldown === 0) {
-        if (this.emaMs > budget * 1.08 && this.scale > this.tier.scale.min) {
+        // Down only under real overload (<48fps at a 60fps target), up
+        // again near target. The old band (down >18ms, up <12ms) could
+        // never recover on a 60Hz display and floored the scale for good.
+        if (this.emaMs > budget * 1.25 && this.scale > this.tier.scale.min) {
           this.scale = Math.max(this.tier.scale.min, +(this.scale - 0.1).toFixed(2)); changed = true;
-        } else if (this.emaMs < budget * 0.72 && this.scale < this.tier.scale.max) {
+        } else if (this.emaMs < budget * 1.02 && this.scale < this.tier.scale.max) {
           this.scale = Math.min(this.tier.scale.max, +(this.scale + 0.05).toFixed(2)); changed = true;
         }
         if (changed) this.cooldown = 45;

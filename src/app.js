@@ -1,5 +1,16 @@
 'use strict';
 const { generateScene, linkThrough, DiaryGraph, stepPlayer, collide, entityPositionsAt, scanTarget } = window.DMTDream;
+const Q = window.QualityBaselines;
+const params = new URLSearchParams(location.search);
+let quality = Q.detectTier(Q.probeSignals(params.get('quality') || undefined));
+let governor = new Q.ScaleGovernor(quality.tier);
+let drawCount = 0, benchFrames = 0, benchMs = 0;
+const benchMode = params.has('bench');
+function setQuality(override) {
+  quality = Q.detectTier(Q.probeSignals(override));
+  governor = new Q.ScaleGovernor(quality.tier);
+  fit();
+}
 const cv = document.getElementById('dream'), ctx = cv.getContext('2d');
 const graphCv = document.getElementById('graph'), gtx = graphCv.getContext('2d');
 let scene, graph, player, keys = {}, t = 0, flash = 0, dreamLeft = 600, awake = false;
@@ -85,7 +96,7 @@ function drawGround() {
   ctx.lineWidth = 1;
   // Camera-space perspective lattice, phase-shifted by player position.
   const eye = 1.6;
-  for (let d = 3; d <= 72; d += 3) {
+  for (let d = 3; d <= 72; d += quality.tier.latticeStep) {
     const y = horizon + (eye / d) * cv.height * 0.95;
     if (y > cv.height) continue;
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cv.width, y); ctx.stroke();
@@ -169,8 +180,10 @@ function playNote(midi) {
 }
 
 function frame(ts) {
-  const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016); lastTs = ts;
+  const rawDt = lastTs ? (ts - lastTs) / 1000 : 0.016; const dt = Math.min(0.05, rawDt); lastTs = ts;
   fps = fps * 0.95 + (1 / Math.max(dt, 0.001)) * 0.05;
+  if (lastTs && dt > 0) { const g = governor.update(dt * 1000); if (g.changed) fit(); }
+  if (benchMode) { benchFrames++; benchMs += rawDt * 1000; if (benchFrames === 240) writeBench(); }
   t += dt;
   if (!awake) {
     dreamLeft -= dt;
@@ -200,7 +213,7 @@ function frame(ts) {
   ctx.fillStyle = sky; ctx.fillRect(0, 0, cv.width, cv.height);
   // stars / spores
   ctx.fillStyle = 'rgba(255,255,255,0.7)';
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < quality.tier.starCount; i++) {
     const sx = ((i * 173 + scene.skyHue * 7) % cv.width), sy = ((i * 97) % (cv.height * 0.5));
     ctx.fillRect(sx, sy, 2, 2);
   }
@@ -210,7 +223,8 @@ function frame(ts) {
     ...scene.forms.map((f) => ({ d: Math.hypot(f.x - player.x, f.z - player.z), fn: () => drawForm(f) })),
     ...scene.gates.map((g) => ({ d: Math.hypot(g.x - player.x, g.z - player.z), fn: () => drawGate(g) })),
     ...ents.map((e) => ({ d: Math.hypot(e.x - player.x, e.z - player.z), fn: () => drawEntity(e) })),
-  ].sort((a, b) => b.d - a.d);
+  ].sort((a, b) => a.d - b.d).slice(0, quality.tier.maxDrawCalls).sort((a, b) => b.d - a.d);
+  drawCount = drawables.length;
   for (const d of drawables) d.fn();
   // crosshair + HUD
   ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5;
@@ -220,7 +234,7 @@ function frame(ts) {
   const mm = String(Math.floor(Math.max(0, dreamLeft) / 60)), ss = String(Math.floor(Math.max(0, dreamLeft) % 60)).padStart(2, '0');
   document.getElementById('hud').textContent = awake
     ? document.getElementById('hud').textContent
-    : `Day ${scene.day} · ${scene.biome} · dream ${mm}:${ss} · ${Math.round(fps)} fps · touch anything to link`;
+    : `Day ${scene.day} · ${scene.biome} · dream ${mm}:${ss} · ${Math.round(fps)} fps · ${quality.tier.id} ${cv.width}x${cv.height} scale ${governor.scale} · draws ${drawCount}/${quality.tier.maxDrawCalls} · touch anything to link`;
   if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.7})`; ctx.fillRect(0, 0, cv.width, cv.height); flash -= dt * 1.8; }
   requestAnimationFrame(frame);
 }
@@ -285,9 +299,25 @@ document.getElementById('flashback').onclick = () => {
 };
 // Responsive canvas, capped for performance.
 function fit() {
-  const w = Math.min(cv.parentElement.clientWidth - 4, 960);
-  cv.width = Math.max(320, w); cv.height = Math.round(cv.width * 0.5625);
+  const cssW = Math.max(320, Math.min(cv.parentElement.clientWidth - 4, 1280));
+  const r = Q.fitResolution(cssW, cssW * 0.5625, quality.tier, governor.scale, devicePixelRatio || 1);
+  cv.width = r.width; cv.height = r.height;
+  cv.style.width = cssW + 'px'; cv.style.height = Math.round(cssW * 0.5625) + 'px';
 }
+function writeBench() {
+  const avgMs = benchMs / benchFrames, avgFps = 1000 / avgMs;
+  const budget = Q.evaluateBudget(quality.tier, { drawCalls: drawCount, fps: avgFps });
+  const result = { tier: quality.tier.id, reason: quality.reason, frames: benchFrames,
+    avgFps: +avgFps.toFixed(1), avgFrameMs: +avgMs.toFixed(2), internal: cv.width + 'x' + cv.height,
+    scale: governor.scale, drawCalls: drawCount, budgetOk: budget.ok, violations: budget.violations,
+    hardware: 'UNVERIFIED on RK3588/Ryzen hardware; measured in this browser only' };
+  window.__qualityBench = result;
+  const el = document.createElement('pre'); el.id = 'bench-result';
+  el.textContent = JSON.stringify(result); document.body.appendChild(el);
+}
+const qualitySel = document.getElementById('quality');
+if (params.get('quality')) qualitySel.value = params.get('quality');
+qualitySel.onchange = () => setQuality(qualitySel.value === 'auto' ? undefined : qualitySel.value);
 addEventListener('resize', fit); fit();
 start(document.getElementById('seed').value);
 requestAnimationFrame(frame);

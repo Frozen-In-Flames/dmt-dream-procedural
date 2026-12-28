@@ -1,0 +1,9 @@
+{
+  "measured": "2026-12-28, headless Chromium (software GL) on development VM",
+  "hardware": "UNVERIFIED on RK3588/Ryzen hardware; no target device available",
+  "runs": [
+    {"tier":"rk3588","reason":"manual override","frames":240,"avgFps":54.8,"avgFrameMs":18.26,"internal":"712x401","scale":0.85,"drawCalls":60,"budgetOk":true,"violations":[],"screenshot":"dmt-rk3588.png"},
+    {"tier":"ryzen-mini","reason":"manual override","frames":240,"avgFps":51.8,"avgFrameMs":19.3,"internal":"765x430","scale":0.8,"drawCalls":60,"budgetOk":false,"violations":["fps 52 < 90% of target 60"],"screenshot":"dmt-ryzen-mini.png"}
+  ],
+  "notes": "Canvas CSS box is layout-limited, so internal resolution is below tier caps. Governor stepped Ryzen scale 1.0 -> 0.8 under load, as designed. Software-GL fps is not a hardware claim."
+}

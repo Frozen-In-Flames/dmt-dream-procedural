@@ -30,6 +30,16 @@ node --test tests/*.test.js
 
 Tests prove determinism, procedural completeness, heading-relative movement, collision-linking through forms/gates/entities/boundary, hazard waking, spawn clearing, mutation growth, sound-pattern generation, entity roaming, notice/scan facing, diary graph round-trip, op-log replay, and place variety across seeds.
 
+## Quality baselines
+
+Renders at the RK3588 ARM64 floor (720p internal cap, 60 fps target,
+300 draw-call budget) by default and scales to the Ryzen mini-PC
+class (1080p, supersample headroom) only when the device proves it.
+Auto tier detection, dynamic-resolution governor, Quality selector,
+`?quality=` override, `?bench=1` proof mode. See [QUALITY.md](QUALITY.md).
+On-device RK3588/Ryzen performance is UNVERIFIED until a bench run on
+real hardware.
+
 ## Limits
 
 Artistic dream simulation only. All names, places, entities, text, sound patterns, and geometry are original and generated; no third-party assets, characters, or text are used. Rendering is a dependency-free first-person canvas projection, not a full 3D engine session.

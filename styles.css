@@ -61,3 +61,42 @@ aside{flex:1 1 300px;max-width:380px}aside h2{margin-top:0}#graph{background:#14
 .effect .bar i{display:block;height:100%;background:linear-gradient(90deg,#8be9fd,#ffd166)}
 .aql-wrap{order:4}
 @media (max-width:700px){.perception-wrap{padding:8px 10px 2px}#effectsGrid{grid-template-columns:1fr 1fr;gap:8px}.effect p{display:none}.effect.locked p{display:none}}
+
+/* Game-first front end: the playable dream fills the first screen,
+   minimal HUD over it. Backend inspection (diary graph, perception
+   panel, AQL map, seed/quality/accessibility controls) is closed by
+   default behind the Inspect menu on phone and desktop alike. */
+html,body{height:100%}
+body{display:block;overflow:hidden;background:#000}
+body.inspect-open{overflow:auto;background:#0b0618}
+main{display:block;padding:0}
+.stage{position:relative;width:100vw;height:100dvh;max-width:none;flex:none}
+body.inspect-open .stage{height:72dvh}
+#dream{width:100%;height:100%;border:0;border-radius:0}
+#boot{border-radius:0}
+.game-title{position:absolute;top:calc(10px + env(safe-area-inset-top));left:14px;pointer-events:none;text-shadow:0 2px 14px #000;max-width:min(70vw,520px)}
+.game-title h1{font-size:21px;letter-spacing:.03em}
+.game-title .sub{margin:2px 0 0;font-size:13px;font-style:italic;color:#ffd166;opacity:.95}
+#chapterBadge{top:calc(66px + env(safe-area-inset-top));left:14px}
+#inspectBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;min-height:44px;padding:10px 16px;background:rgba(20,11,44,.72);border-radius:999px;z-index:5}
+.quick-actions{position:absolute;right:12px;bottom:calc(108px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;z-index:5}
+.quick-actions button{min-height:44px;min-width:96px;background:rgba(20,11,44,.72);border-radius:999px}
+#interlude{position:absolute;left:50%;top:21%;transform:translateX(-50%);max-width:86%;margin:0;padding:10px 16px;background:rgba(20,11,44,.78);border:1px solid rgba(255,209,102,.55);border-radius:14px;text-align:center;pointer-events:none;z-index:4}
+.game-hud{position:absolute;left:14px;right:14px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center;pointer-events:none;text-shadow:0 1px 10px #000;z-index:4}
+#hud{font-size:13px;font-weight:bold;background:rgba(11,6,24,.55);border-radius:999px;padding:4px 12px;max-width:100%}
+.game-hud .hint{font-size:12px;opacity:.88}
+.inspect{display:none!important}
+body.inspect-open .inspect{display:block!important}
+body.inspect-open aside.inspect{max-width:860px;padding:14px 20px 4px}
+body.inspect-open .controls-wrap{padding-top:16px}
+@media (max-width:700px){
+  .game-title h1{font-size:17px}
+  .game-title .sub{font-size:12px}
+  #chapterBadge{top:calc(58px + env(safe-area-inset-top));font-size:12px}
+  .quick-actions{bottom:calc(104px + env(safe-area-inset-bottom));right:10px}
+  .quick-actions button{min-width:88px}
+  #hud{font-size:12px}
+  .game-hud .hint{font-size:11px;max-width:62vw}
+  .game-hud{align-items:flex-start;text-align:left;left:12px}
+}
+.effect .trigger{color:#ffd166;font-style:italic}

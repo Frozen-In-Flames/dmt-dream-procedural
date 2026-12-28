@@ -6,6 +6,19 @@ const House = window.DreamHouse;
 // Perception progression + accessibility. Settings persist; the OS
 // reduced-motion preference is the default, never overridden silently.
 let percState = Perc.createState();
+// Parameter sheet for proof and sharing: ?perc=deep starts the dream
+// at transformed perception (the state a player earns at score 14),
+// ?perc=mid at relational perception. Normal play earns it by
+// noticing and linking; nothing is gated behind this parameter.
+{
+  const percParam = new URLSearchParams(location.search).get('perc');
+  if (percParam === 'deep' || percParam === 'mid') {
+    const events = percParam === 'deep'
+      ? ['notice','notice','notice','notice','notice','notice','link','link','link','link','wake']
+      : ['notice','notice','notice','link','link','link'];
+    for (const e of events) percState = Perc.record(percState, e);
+  }
+}
 let access = { calm: false, reduceEffects: 0, reduceFlashing: false,
   reduceMotion: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
 try { const saved = JSON.parse(localStorage.getItem('dmt-access') || 'null'); if (saved) access = { ...access, ...saved }; } catch (e) {}
@@ -111,11 +124,17 @@ function renderPerception() {
   const ch = Perc.CHAPTERS[perc.chapter - 1], lv = Perc.LEVELS[perc.level];
   document.getElementById('chapterBadge').textContent =
     `Ch. ${ch.id} ${ch.name} · ${lv.name}`;
+  const nextInfo = Perc.nextLevelInfo(percState);
+  const selvesLine = perc.identityFragments > 0
+    ? ' Other selves disagree: “stay” / “touch the painting” / “we were never here.”' : '';
   document.getElementById('perceptionNow').textContent =
     `Chapter ${ch.id}: ${ch.name} — ${ch.theme}. ${ch.goal}. ` +
     `Perception: ${lv.name} (${lv.reveals.toLowerCase()}). ` +
     `Emotion: ${perc.emotion.name} (${perc.emotion.response.toLowerCase()}). ` +
-    `Discoveries ${perc.score}.`;
+    `Discoveries ${perc.score}` +
+    (nextInfo.nextAt != null
+      ? `; ${nextInfo.remaining} more to ${Perc.LEVELS[perc.level + 1].name} (notice +1, link +2).`
+      : '; every framework revealed.') + selvesLine;
   const grid = document.getElementById('effectsGrid');
   grid.innerHTML = '';
   for (const e of Perc.EFFECTS) {
@@ -127,10 +146,12 @@ function renderPerception() {
     sys.textContent = `${Perc.SYSTEMS[e.system]} · Ch. ${e.chapter}` +
       (perc.level < e.level ? ` · reveals at ${Perc.LEVELS[e.level].name}` : ` · ${Math.round(v * 100)}%`);
     const mech = document.createElement('p'); mech.textContent = e.mechanic;
+    const trig = document.createElement('p'); trig.className = 'trigger';
+    trig.textContent = 'See it: ' + e.trigger;
     const bar = document.createElement('div'); bar.className = 'bar';
     const fill = document.createElement('i'); fill.style.width = Math.round(v * 100) + '%';
     bar.appendChild(fill);
-    div.append(h, sys, mech, bar);
+    div.append(h, sys, mech, trig, bar);
     grid.appendChild(div);
   }
 }
@@ -210,7 +231,7 @@ function drawForm(f) {
   const w = (f.radius * 2 / base.depth) * base.f;
   const light = Math.max(18, 62 - base.depth * 0.45);
   ctx.save(); ctx.translate(base.sx, base.sy);
-  if (perc && perc.absurdity) ctx.rotate(Math.sin(t * 1.3 + f.phase) * 0.16 * perc.absurdity);
+  if (perc && perc.absurdity) ctx.rotate(Math.sin(t * 1.3 + f.phase) * 0.3 * perc.absurdity);
   const propSat = inHouse && houseFrame ? 30 + houseFrame.mood.wonder * 48 : 85;
   const propLight = inHouse && houseFrame ? light * (0.45 + houseFrame.mood.light * 0.75) : light;
   ctx.fillStyle = `hsla(${f.hue},${propSat}%,${propLight}%,0.92)`;
@@ -248,6 +269,18 @@ function drawEntity(e, labelDist = 42) {
   ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(0, 0, s, 0, 7); ctx.fill();
   ctx.fillStyle = '#120826'; ctx.beginPath();
   ctx.arc(-s * 0.22, -s * 0.1, Math.max(1.5, s * 0.09), 0, 7); ctx.arc(s * 0.22, -s * 0.1, Math.max(1.5, s * 0.09), 0, 7); ctx.fill();
+  if (perc && perc.entityAwareness > 0.05) {
+    // They noticed you first: a watching halo and a glyph answer.
+    ctx.strokeStyle = `hsla(${e.hue},95%,82%,${perc.entityAwareness * 0.9})`;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, s * (0.72 + 0.08 * Math.sin(t * 2.4 + e.x)), 0, 7); ctx.stroke();
+    if (perc.glyphs > 0.15 && p.depth < 34) {
+      ctx.fillStyle = `hsla(46,100%,84%,${0.5 + perc.glyphs * 0.5})`;
+      ctx.font = `${Math.max(13, Math.min(24, s * 0.42))}px Georgia`; ctx.textAlign = 'center';
+      ctx.fillText(Perc.glyphFor(e.name + e.kind), 0, -s - 12);
+      ctx.textAlign = 'left';
+    }
+  }
   if (p.depth < labelDist) {
     ctx.fillStyle = '#fff'; ctx.font = `${Math.max(11, Math.min(20, s * 0.3))}px Georgia`; ctx.textAlign = 'center';
     ctx.fillText(`${e.name} · ${e.kind}`, 0, s + 18);
@@ -648,7 +681,7 @@ function drawPerceptionOverlays(ents) {
   const W = cv.width, H = cv.height;
   // Familiarity echo-ghosts of the previous scene's forms.
   if (perc.familiarity > 0.05) {
-    ctx.save(); ctx.globalAlpha = perc.familiarity * 0.35;
+    ctx.save(); ctx.globalAlpha = perc.familiarity * 0.6;
     for (const f of ghostForms) drawForm({ ...f, hue: (f.hue + 180) % 360 });
     ctx.restore();
   }
@@ -656,10 +689,13 @@ function drawPerceptionOverlays(ents) {
   if (perc.network > 0.03) {
     const anchors = inHouse && house ? house.doors : scene.gates;
     const pts = [...ents, ...anchors].map((o) => toCam(o.x, 2, o.z)).filter((p) => p.depth > 1);
-    ctx.save(); ctx.strokeStyle = `hsla(${(scene.skyHue + 160) % 360},95%,80%,${perc.network * 0.55})`;
-    ctx.lineWidth = 1.2; ctx.beginPath();
+    ctx.save(); ctx.strokeStyle = `hsla(${(scene.skyHue + 160) % 360},95%,80%,${perc.network * 0.85})`;
+    ctx.lineWidth = 2.2; ctx.beginPath();
     pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; if (q) { ctx.moveTo(p.sx, p.sy); ctx.lineTo(q.sx, q.sy); } });
-    ctx.stroke(); ctx.restore();
+    ctx.stroke();
+    ctx.fillStyle = `hsla(46,100%,82%,${perc.network})`;
+    for (const p of pts) { ctx.beginPath(); ctx.arc(p.sx, p.sy, 4.5, 0, 7); ctx.fill(); }
+    ctx.restore();
   }
   // Memory orbs: introspection made explorable.
   for (let i = 0; i < perc.memoryOrbs; i++) {
@@ -668,9 +704,17 @@ function drawPerceptionOverlays(ents) {
       ? toCam(Math.sin(a) * 3.6, 2.4 + Math.sin(t + i) * 0.4, 6 - i * 5.5)
       : toCam(Math.cos(a) * r, 2.2 + Math.sin(t + i) * 0.4, Math.sin(a) * r);
     if (p.depth < 1) continue;
-    const s = Math.max(3, 90 / p.depth);
-    ctx.save(); ctx.fillStyle = 'hsla(45,100%,78%,0.9)';
-    ctx.beginPath(); ctx.arc(p.sx, p.sy, s, 0, 7); ctx.fill(); ctx.restore();
+    const s = Math.max(5, 150 / p.depth) * (1 + 0.18 * Math.sin(t * 2 + i * 1.7));
+    ctx.save();
+    const orbGrad = ctx.createRadialGradient(p.sx, p.sy, 1, p.sx, p.sy, s * 2.1);
+    orbGrad.addColorStop(0, 'hsla(48,100%,88%,0.95)');
+    orbGrad.addColorStop(0.4, 'hsla(42,100%,70%,0.55)');
+    orbGrad.addColorStop(1, 'hsla(42,100%,70%,0)');
+    ctx.fillStyle = orbGrad;
+    ctx.beginPath(); ctx.arc(p.sx, p.sy, s * 2.1, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'hsla(48,100%,86%,0.9)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(p.sx, p.sy, s, 0, 7); ctx.stroke();
+    ctx.restore();
   }
   // Geometric hallucinations: fractal rings breathing with movement.
   if (perc.fractal > 0.03) {
@@ -678,8 +722,8 @@ function drawPerceptionOverlays(ents) {
     const rings = 3 + Math.round(perc.fractal * 5);
     for (let i = 0; i < rings; i++) {
       const r = (i + 1) * Math.min(W, H) * 0.11 * (1 + 0.05 * Math.sin(t * 0.8 + i) * perc.motionScale);
-      ctx.strokeStyle = `hsla(${(scene.skyHue + i * 47) % 360},90%,78%,${perc.fractal * 0.30})`;
-      ctx.lineWidth = 1.4; ctx.beginPath();
+      ctx.strokeStyle = `hsla(${(scene.skyHue + i * 47) % 360},92%,80%,${perc.fractal * 0.36})`;
+      ctx.lineWidth = 2.2; ctx.beginPath();
       for (let k = 0; k <= 6; k++) {
         const a = k * Math.PI / 3 + t * 0.05 * perc.motionScale * (i % 2 ? 1 : -1);
         const x = W / 2 + Math.cos(a) * r, y = H / 2 + Math.sin(a) * r;
@@ -687,6 +731,41 @@ function drawPerceptionOverlays(ents) {
       }
       ctx.stroke();
     }
+    ctx.restore();
+  }
+  // Time distortion: rings expand at the dream rate, not the clock
+  // rate; their pace is the visible signature of timeScale.
+  if (perc.intensities.time > 0.04) {
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      const phase = ((t * 0.22 * perc.timeScale) + i / 3) % 1;
+      ctx.strokeStyle = `hsla(${(scene.skyHue + 200) % 360},92%,80%,${perc.intensities.time * (1 - phase) * 0.75})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(W / 2, H / 2, 30 + phase * W * 0.46, 20 + phase * H * 0.4, 0, 0, 7);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // Emotional amplification: a colour wash at mood gain.
+  if (perc.emotionGain > 0.04) {
+    const washHue = scene.axes.valence >= 0 ? 42 : 222;
+    ctx.fillStyle = `hsla(${washHue},95%,62%,${perc.emotionGain * 0.09})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+  // Disembodiment: your body stays behind as a small seated light
+  // while the camera drifts off it.
+  if (perc.cameraDetach > 0.04) {
+    ctx.save();
+    const bx = W / 2 - perc.cameraDetach * W * 0.08, by = H * 0.72;
+    const bodyGrad = ctx.createRadialGradient(bx, by, 2, bx, by, 54);
+    bodyGrad.addColorStop(0, `hsla(210,90%,86%,${perc.cameraDetach * 0.85})`);
+    bodyGrad.addColorStop(1, 'hsla(210,90%,86%,0)');
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath(); ctx.arc(bx, by, 54, 0, 7); ctx.fill();
+    ctx.fillStyle = `rgba(10,6,24,${perc.cameraDetach * 0.8})`;
+    ctx.beginPath(); ctx.arc(bx, by - 16, 11, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(bx, by + 16, 20, 24, 0, 0, 7); ctx.fill();
     ctx.restore();
   }
   // Synesthesia: the note you hear is the shape you see.
@@ -699,32 +778,33 @@ function drawPerceptionOverlays(ents) {
   if (perc.dualWorld > 0.03) {
     const g = ctx.createLinearGradient(0, 0, W, 0);
     g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(1, `hsla(${(scene.skyHue + 180) % 360},90%,60%,${perc.dualWorld * 0.28})`);
+    g.addColorStop(1, `hsla(${(scene.skyHue + 180) % 360},92%,62%,${perc.dualWorld * 0.32})`);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
-  if (perc.afterglow > 0.03) { ctx.fillStyle = `hsla(38,95%,65%,${perc.afterglow * 0.16})`; ctx.fillRect(0, 0, W, H); }
+  if (perc.afterglow > 0.03) { ctx.fillStyle = `hsla(38,95%,65%,${perc.afterglow * 0.19})`; ctx.fillRect(0, 0, W, H); }
   if (perc.transcendence > 0.03) {
     const g = ctx.createRadialGradient(W / 2, H * 0.3, 10, W / 2, H * 0.3, Math.max(W, H) * 0.7);
-    g.addColorStop(0, `hsla(48,100%,85%,${perc.transcendence * 0.45})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    g.addColorStop(0, `hsla(48,100%,86%,${perc.transcendence * 0.48})`); g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
   // Infinite recursion frames.
   for (let i = 1; i <= perc.recursion; i++) {
     const m = i * Math.min(W, H) * 0.07;
-    ctx.save(); ctx.strokeStyle = `hsla(${(scene.skyHue + i * 60) % 360},85%,75%,${0.35 - i * 0.08})`;
-    ctx.lineWidth = 2; ctx.strokeRect(m, m * 0.7, W - 2 * m, H - 1.4 * m); ctx.restore();
+    ctx.save(); ctx.strokeStyle = `hsla(${(scene.skyHue + i * 60) % 360},88%,78%,${0.62 - i * 0.13})`;
+    ctx.lineWidth = 3; ctx.strokeRect(m, m * 0.7, W - 2 * m, H - 1.4 * m); ctx.restore();
   }
   // Cognitive overload signal density.
   if (perc.overload > 0.05) {
     ctx.save(); ctx.fillStyle = `rgba(255,255,255,${perc.overload * 0.5})`;
-    const n = Math.round(perc.overload * quality.tier.starCount);
+    const n = Math.round(perc.overload * quality.tier.starCount * 2.4);
     for (let i = 0; i < n; i++) ctx.fillRect((i * 271 + Math.floor(t * 30)) % W, (i * 149) % H, 2, 2);
     ctx.restore();
   }
-  // Existential fear constriction.
-  if (perc.fearVignette > 0.03) {
-    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * (0.55 - perc.fearVignette * 0.3), W / 2, H / 2, Math.max(W, H) * 0.75);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${perc.fearVignette * 0.8})`);
+  // Existential fear constriction (house dread adds its floor).
+  const fear = Math.max(perc.fearVignette, inHouse && houseFrame ? houseFrame.fearVignette : 0);
+  if (fear > 0.03) {
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * (0.55 - fear * 0.32), W / 2, H / 2, Math.max(W, H) * 0.75);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${fear * 0.88})`);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
 }
@@ -774,12 +854,15 @@ function frame(ts) {
         else doLink(hit);
       }
     }
-    if (soundOn && audio) {
-      noteTimer -= dt;
-      if (noteTimer <= 0) {
-        playNote(scene.sound.pattern[noteIdx % scene.sound.pattern.length]);
-        noteIdx++; noteTimer = 0.42 / scene.sound.tempo;
+    noteTimer -= dt;
+    if (noteTimer <= 0) {
+      const midi = scene.sound.pattern[noteIdx % scene.sound.pattern.length];
+      if (soundOn && audio) playNote(midi);
+      else if (midi != null && perc && perc.synesthesia > 0) {
+        notePulse = { alpha: perc.synesthesia, hue: (midi * 30) % 360 };
       }
+      noteIdx++;
+      noteTimer = 0.42 / (scene.sound.tempo * (perc ? perc.timeScale : 1));
     }
   }
   const ents = awareEntities();
@@ -813,7 +896,7 @@ function frame(ts) {
   if (perc) for (let i = 0; i < perc.identityFragments; i++) {
     const a = t * 0.9 + i * Math.PI / 2;
     ctx.save(); ctx.fillStyle = `hsla(${(scene.skyHue + i * 90) % 360},90%,80%,0.85)`;
-    ctx.beginPath(); ctx.arc(cv.width / 2 + Math.cos(a) * 34, cv.height / 2 + Math.sin(a) * 34, 4, 0, 7); ctx.fill(); ctx.restore();
+    ctx.beginPath(); ctx.arc(cv.width / 2 + Math.cos(a) * 54, cv.height / 2 + Math.sin(a) * 54, 7, 0, 7); ctx.fill(); ctx.restore();
   }
   ctx.beginPath();
   ctx.moveTo(cv.width / 2 - 10, cv.height / 2); ctx.lineTo(cv.width / 2 + 10, cv.height / 2);
@@ -824,11 +907,16 @@ function frame(ts) {
     : scene.biome;
   document.getElementById('hud').textContent = awake
     ? document.getElementById('hud').textContent
-    : `Day ${scene.day} · Ch.${perc.chapter} ${Perc.CHAPTERS[perc.chapter - 1].name} · ${placeHud} · ${perc.emotion.name} · dream ${mm}:${ss}`
+    : `Day ${scene.day} · Ch.${perc.chapter} · ${placeHud} · dream ${mm}:${ss}`
       + (houseNotice ? ` · ${houseNotice}` : '')
-      + ` · touch anything to link, F to notice`
       + (debugMode ? ` · ${Math.round(fps)} fps · ${drawCount} draws · ${quality.tier.id}` : '');
   if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.7 * (perc ? perc.flashScale : 1)})`; ctx.fillRect(0, 0, cv.width, cv.height); flash -= dt * 1.8; }
+  if (perc) {
+    const hudAlpha = String(Math.max(0.12, 1 - perc.egoDissolve * 0.88));
+    document.getElementById('chapterBadge').style.opacity = hudAlpha;
+    document.querySelector('.game-hud').style.opacity = hudAlpha;
+    document.querySelector('.game-title').style.opacity = hudAlpha;
+  }
   if (debugMode) {
     window.__dmtState = { inHouse, mood: house ? house.mood.name : null,
       room: house ? House.roomAt(house, player.z).name : null,
@@ -886,7 +974,7 @@ function doScan() {
   percState = Perc.record(percState, 'notice');
   refreshPerception(); refreshHouseFrame(); renderPerception();
   if (!hit) { showInterlude(['Nothing in focus. Turn toward a shape or a creature and notice it.']); return; }
-  if (perc.glyphs > 0.3) {
+  if (perc.glyphs > 0.15) {
     percState = Perc.record(percState, 'glyph');
     showInterlude([`${hit.label} answers: ${Perc.glyphFor(hit.label + hit.detail)} (${hit.detail}, ${hit.distance}m). Touch it to link.`]);
   } else {
@@ -894,7 +982,10 @@ function doScan() {
   }
 }
 document.getElementById('scan').onclick = doScan;
-document.getElementById('wake').onclick = () => start(document.getElementById('seed').value || 'dream');
+document.getElementById('wake').onclick = () => {
+  if (!awake) { percState = Perc.record(percState, 'wake'); refreshPerception(); }
+  start(document.getElementById('seed').value || 'dream');
+};
 document.getElementById('nextDay').onclick = () => start(document.getElementById('seed').value || 'dream', scene.day + 1, true);
 document.getElementById('sound').onclick = (e) => {
   soundOn = !soundOn; if (soundOn) ensureAudio();
@@ -916,12 +1007,9 @@ document.getElementById('flashback').onclick = () => {
 // target is 720 wide before the tier cap: a 350px CSS box at scale 0.85
 // used to render 173x97 and stretch it blurry across the phone.
 function fit() {
-  const stageW = cv.parentElement.clientWidth || innerWidth;
-  const cssW = Math.max(280, Math.min(stageW - 4, 1280));
-  const portraitPhone = innerWidth < 700 && innerHeight > innerWidth;
-  const cssH = portraitPhone
-    ? Math.min(Math.round(innerHeight * 0.62), Math.round(cssW * 1.3))
-    : Math.round(cssW * 0.5625);
+  const stage = cv.parentElement;
+  const cssW = Math.max(280, stage.clientWidth || innerWidth);
+  const cssH = Math.max(280, stage.clientHeight || innerHeight);
   const renderW = cssW < 640 ? 720 : cssW;
   const renderH = renderW * (cssH / cssW);
   const r = Q.fitResolution(renderW, renderH, quality.tier, governor.scale, devicePixelRatio || 1);
@@ -1106,6 +1194,19 @@ aqlMapCv.addEventListener('pointerdown', (e) => {
     `Map point: valence ${p.valence}, lucidity ${p.lucidity}, energy ${aqlModel.energyAt(u)} ` +
     `(valley floor ${aqlResult.map.min}). Run the search again for the full path readout.`;
 });
+const inspectBtn = document.getElementById('inspectBtn');
+if (params.has('inspect')) {
+  document.body.classList.add('inspect-open');
+  inspectBtn.setAttribute('aria-expanded', 'true');
+  inspectBtn.textContent = 'Close';
+}
+inspectBtn.onclick = () => {
+  const open = document.body.classList.toggle('inspect-open');
+  inspectBtn.setAttribute('aria-expanded', String(open));
+  inspectBtn.textContent = open ? 'Close' : 'Inspect';
+  fit();
+  if (open) document.getElementById('inspect').scrollIntoView({ behavior: 'smooth' });
+};
 addEventListener('resize', fit); fit();
 start(document.getElementById('seed').value);
 runAql();

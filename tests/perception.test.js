@@ -116,3 +116,45 @@ test('settings normalization clamps and calm implies all reductions', () => {
   const calm = P.normalizeSettings({ calm: true });
   assert.ok(calm.reduceFlashing && calm.reduceMotion && calm.reduceEffects >= 0.8);
 });
+
+test('first minutes: five effects visible in the first room, all twenty by score 14', () => {
+  // A stranger opening the demo must see claims working immediately,
+  // not after a dashboard session. Fresh state, default scene:
+  const fresh = P.frameParams(P.createState(), scene, {});
+  const visibleFresh = Object.entries(fresh.intensities).filter(([, v]) => v > 0.15);
+  assert.ok(visibleFresh.length >= 5,
+    `at least five effects perceptible at spawn, got ${visibleFresh.map(([k]) => k)}`);
+  // Six notices and four links is a few minutes of play, and waking
+  // once (button/hazard/timer) completes the set:
+  let s = P.createState();
+  for (let i = 0; i < 6; i++) s = P.record(s, 'notice');
+  for (let i = 0; i < 4; i++) s = P.record(s, 'link');
+  s = P.record(s, 'wake');
+  const deep = P.frameParams(s, scene, {});
+  assert.equal(deep.level, 4);
+  for (const [id, v] of Object.entries(deep.intensities)) {
+    assert.ok(v > 0.15, `${id} perceptible by score 14 (got ${v})`);
+  }
+  // Conditional peaks: fear in heavy dreams, transcendence bright+vivid.
+  const heavy = P.frameParams(s, { ...scene, axes: { valence: -1, lucidity: 0.8 } }, {});
+  const bright = P.frameParams(s, { ...scene, axes: { valence: 1, lucidity: 1 } }, {});
+  assert.ok(heavy.fearVignette > 0.5, 'fear constricts in a heavy dream');
+  assert.ok(bright.transcendence > 0.5, 'transcendence peaks bright and vivid');
+  // Accessibility still scales the raised baselines down.
+  const calm = P.frameParams(s, scene, { calm: true });
+  assert.ok(calm.fractal < deep.fractal * 0.3, 'calm mode stills the raised baseline');
+  assert.equal(calm.flashScale, 0);
+});
+
+test('every effect names how a player sees it; next framework is surfaced', () => {
+  for (const e of P.EFFECTS) {
+    assert.ok(e.trigger && e.trigger.length > 25, `${e.id} states its trigger`);
+  }
+  const info = P.nextLevelInfo(P.createState());
+  assert.equal(info.level, 0);
+  assert.equal(info.remaining, P.LEVEL_THRESHOLDS[1]);
+  let s = P.createState();
+  for (let i = 0; i < 6; i++) s = P.record(s, 'notice');
+  for (let i = 0; i < 4; i++) s = P.record(s, 'link');
+  assert.equal(P.nextLevelInfo(s).nextAt, null, 'all frameworks revealed at score 14');
+});

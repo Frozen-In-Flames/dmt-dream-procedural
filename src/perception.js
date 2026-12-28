@@ -41,12 +41,15 @@
     { id: 3, name: 'Relational perception', reveals: 'Connections between unrelated entities' },
     { id: 4, name: 'Transformed perception', reveals: 'One interconnected system' },
   ];
-  const LEVEL_THRESHOLDS = [0, 3, 8, 16, 28]; // discovery score per level
+  // Discovery score per level. Tuned so a real player reaches every
+  // framework in the first minutes: noticing (F) is 1, linking is 2,
+  // so six notices and four links (score 14) reveal everything.
+  const LEVEL_THRESHOLDS = [0, 2, 5, 9, 14];
 
   // The 20 effects. level = perception level that reveals it,
   // chapter = chapter that introduces it, param = frame parameter driven.
   const EFFECTS = [
-    { id: 'geometry', name: 'Geometric hallucinations', system: 'shader', level: 1, chapter: 1, param: 'fractal', mechanic: 'Fractal lattice overlays walls and sky, breathing with movement; the environment is a living puzzle.' },
+    { id: 'geometry', name: 'Geometric hallucinations', system: 'shader', level: 0, chapter: 1, param: 'fractal', mechanic: 'Fractal lattice overlays walls and sky, breathing with movement; the environment is a living puzzle.' },
     { id: 'spatial', name: 'Spatial distortion', system: 'reality', level: 2, chapter: 2, param: 'spatialWarp', mechanic: 'Projection warps non-Euclidean: distances stretch and fold as you turn.' },
     { id: 'time', name: 'Time distortion', system: 'reality', level: 2, chapter: 2, param: 'timeScale', mechanic: 'Entity time, pattern tempo, and animation run at a dream rate, not a clock rate.' },
     { id: 'ego', name: 'Ego dissolution', system: 'memory', level: 4, chapter: 4, param: 'egoDissolve', mechanic: 'Crosshair, name, and HUD dissolve; you steer the environment, not a character.' },
@@ -54,19 +57,45 @@
     { id: 'entities', name: 'Autonomous entity encounters', system: 'entity', level: 3, chapter: 3, param: 'entityAwareness', mechanic: 'Entities notice you first: they turn toward you, answer scans with glyphs, and gather.' },
     { id: 'alternate', name: 'Alternate-reality perception', system: 'reality', level: 2, chapter: 3, param: 'dualWorld', mechanic: 'Two worlds share the space: a hue-shifted twin reality bleeds through one side.' },
     { id: 'disembodiment', name: 'Disembodiment', system: 'shader', level: 3, chapter: 4, param: 'cameraDetach', mechanic: 'The camera drifts off the body and watches from beside and above you.' },
-    { id: 'emotion-amp', name: 'Intense emotional amplification', system: 'emotion', level: 1, chapter: 1, param: 'emotionGain', mechanic: 'Valence and lucidity drive light, color, tempo, and entity behavior at amplified gain.' },
+    { id: 'emotion-amp', name: 'Intense emotional amplification', system: 'emotion', level: 0, chapter: 1, param: 'emotionGain', mechanic: 'Valence and lucidity drive light, color, tempo, and entity behavior at amplified gain.' },
     { id: 'infinite', name: 'Infinite-space perception', system: 'reality', level: 2, chapter: 2, param: 'recursion', mechanic: 'Recursive frames: every view contains a smaller, larger-feeling copy of itself.' },
-    { id: 'synesthesia', name: 'Synesthesia', system: 'audio', level: 1, chapter: 1, param: 'synesthesia', mechanic: 'Notes are shapes and colors: each tone pulses geometry in its pitch hue.' },
+    { id: 'synesthesia', name: 'Synesthesia', system: 'audio', level: 0, chapter: 1, param: 'synesthesia', mechanic: 'Notes are shapes and colors: each tone pulses geometry in its pitch hue.' },
     { id: 'familiarity', name: 'Profound familiarity', system: 'memory', level: 3, chapter: 4, param: 'familiarity', mechanic: 'Echo-ghosts of forms from earlier scenes haunt new places you have never been.' },
     { id: 'identity', name: 'Identity fragmentation', system: 'memory', level: 4, chapter: 4, param: 'identityFragments', mechanic: 'Other selves disagree in the diary margin; fragments orbit the crosshair.' },
     { id: 'ineffability', name: 'Ineffability', system: 'entity', level: 3, chapter: 3, param: 'glyphs', mechanic: 'Dialogue becomes glyphs, gesture, and interval: understood without readable text.' },
     { id: 'introspection', name: 'Heightened introspection', system: 'memory', level: 4, chapter: 4, param: 'memoryOrbs', mechanic: 'Memories become explorable orbs placed through the scene, each a diary fragment.' },
     { id: 'overload', name: 'Cognitive overload', system: 'shader', level: 2, chapter: 2, param: 'overload', mechanic: 'Signal density rises; noticing (F) is how meaning is picked out of the sea.' },
-    { id: 'existential', name: 'Existential fear', system: 'emotion', level: 1, chapter: 3, param: 'fearVignette', mechanic: 'Heavy-valence scenes constrict: vignette closes, landmarks dim, silence weighs.' },
+    { id: 'existential', name: 'Existential fear', system: 'emotion', level: 0, chapter: 3, param: 'fearVignette', mechanic: 'Heavy-valence scenes constrict: vignette closes, landmarks dim, silence weighs.' },
     { id: 'mystical', name: 'Mystical transcendence', system: 'emotion', level: 4, chapter: 5, param: 'transcendence', mechanic: 'Monumental light: a celestial glow gathers as valence and lucidity peak together.' },
-    { id: 'absurdity', name: 'Absurdity and playful humor', system: 'reality', level: 1, chapter: 3, param: 'absurdity', mechanic: 'Forms wobble, tilt, and rehearse impossible poses; curiosity is rewarded.' },
+    { id: 'absurdity', name: 'Absurdity and playful humor', system: 'reality', level: 0, chapter: 3, param: 'absurdity', mechanic: 'Forms wobble, tilt, and rehearse impossible poses; curiosity is rewarded.' },
     { id: 'afterglow', name: 'Emotional afterglow', system: 'emotion', level: 0, chapter: 5, param: 'afterglow', mechanic: 'After waking, the next ordinary scene returns warmer; familiar things carry new weight.' },
   ];
+
+  // How a player triggers/sees each effect in play. Shown in the
+  // panel so no claim is a mystery bar: every effect names its verb.
+  const TRIGGERS = {
+    geometry: 'Visible in the first room; noticing (F) deepens the lattice on the walls.',
+    spatial: 'Link twice: corridors bend and distances stretch as you turn.',
+    time: 'Link twice: watch the time rings and entity pace change rate.',
+    ego: 'Reach Transformed perception (score 14): crosshair and HUD dissolve.',
+    interconnected: 'Reach Relational perception (score 9): the web links inhabitants and doors.',
+    entities: 'Reach Relational perception (score 9): inhabitants turn, glow, and gather to you.',
+    alternate: 'Link twice: a twin reality bleeds in from one side.',
+    disembodiment: 'Reach Relational perception (score 9): the camera drifts off your body.',
+    'emotion-amp': 'Visible in the first room: colour and light gain follows the dream mood.',
+    infinite: 'Link twice: frames inside frames, in the view and the paintings.',
+    synesthesia: 'Visible in the first room: every pattern note pulses as a coloured shape, sound on or off.',
+    familiarity: 'Link once, then look around: echoes of the last place haunt this one.',
+    identity: 'Reach Transformed perception (score 14): other selves orbit and argue in the panel.',
+    ineffability: 'Reach Relational perception (score 9), then notice (F): answers arrive as glyphs.',
+    introspection: 'Reach Transformed perception (score 14): memory orbs hang in the hall.',
+    overload: 'Link twice: signal density fills the air; noticing picks out meaning.',
+    existential: 'A faint unease in the first room; strongest in heavy-valence dreams: the vignette constricts.',
+    mystical: 'Reach Transformed perception (score 14); strongest bright and vivid: light gathers.',
+    absurdity: 'Visible in the first room: forms and paintings wobble and rehearse poses.',
+    afterglow: 'Wake (button, hazard, or timer), then dream again: the return is warmer.',
+  };
+  EFFECTS.forEach((e) => { e.trigger = TRIGGERS[e.id]; });
 
   function createState() {
     return { notices: 0, links: 0, entitiesMet: 0, days: 1, wakes: 0, glyphsRead: 0, memoriesFound: 0 };
@@ -81,6 +110,11 @@
     let lvl = 0;
     LEVEL_THRESHOLDS.forEach((th, i) => { if (s >= th) lvl = i; });
     return lvl;
+  }
+  function nextLevelInfo(state) {
+    const lvl = levelFor(state), s = score(state);
+    const nextAt = lvl < LEVEL_THRESHOLDS.length - 1 ? LEVEL_THRESHOLDS[lvl + 1] : null;
+    return { level: lvl, score: s, nextAt, remaining: nextAt == null ? 0 : nextAt - s };
   }
   // Chapter follows perception, with waking into a new day never regressing.
   function chapterFor(state) {
@@ -140,16 +174,16 @@
   function effectIntensity(effect, state, scene, settings) {
     const lvl = levelFor(state);
     if (lvl < effect.level) return 0;
-    const unlock = 0.35 + 0.65 * clamp((lvl - effect.level + 1) / 2, 0, 1);
+    const unlock = 0.62 + 0.38 * clamp((lvl - effect.level + 1) / 2, 0, 1);
     const v = scene ? scene.axes.valence : 0, l = scene ? scene.axes.lucidity : 0;
     const mut = scene ? scene.mutation : 0;
-    let drive = 0.55 + mut * 0.45;
-    if (effect.id === 'existential') drive = clamp(-v, 0, 1);
-    else if (effect.id === 'mystical') drive = clamp((v + l) / 2, 0, 1);
-    else if (effect.id === 'emotion-amp') drive = clamp(Math.abs(v) * 0.7 + Math.abs(l) * 0.5, 0, 1);
-    else if (effect.id === 'afterglow') drive = state.wakes > 0 ? clamp(0.85 - state.links * 0.08, 0.25, 0.85) : 0;
-    else if (effect.id === 'familiarity') drive = clamp(state.links / 6, 0, 1);
-    else if (effect.id === 'overload') drive = clamp(0.3 + Math.abs(l) * 0.7, 0, 1);
+    let drive = 0.82 + mut * 0.18;
+    if (effect.id === 'existential') drive = clamp(0.3 - v * 0.8, 0.08, 1); // unease always; dread when heavy
+    else if (effect.id === 'mystical') drive = clamp(0.28 + ((v + l) / 2) * 0.85, 0.1, 1); // light always gathers; peaks bright+vivid
+    else if (effect.id === 'emotion-amp') drive = clamp(0.55 + Math.abs(v) * 0.45 + Math.abs(l) * 0.3, 0, 1);
+    else if (effect.id === 'afterglow') drive = state.wakes > 0 ? clamp(0.95 - state.links * 0.05, 0.45, 0.95) : 0;
+    else if (effect.id === 'familiarity') drive = state.links > 0 ? clamp(0.5 + state.links / 8, 0, 1) : 0;
+    else if (effect.id === 'overload') drive = clamp(0.6 + Math.abs(l) * 0.4, 0, 1);
     const scaled = unlock * drive * (1 - settings.reduceEffects);
     return round(clamp(scaled, 0, 1));
   }
@@ -166,7 +200,7 @@
       level: levelFor(state), chapter: chapterFor(state), score: score(state),
       emotion, intensities: byId,
       fractal: byId.geometry,                       // overlay rings alpha/count
-      spatialWarp: round(byId.spatial * 0.35 * motion), // projection x-warp
+      spatialWarp: round(byId.spatial * 0.55 * motion), // projection x-warp
       timeScale: round(1 + (byId.time - 0.5) * 1.1 * (settings.reduceMotion ? 0.3 : 1)), // entity/tempo rate
       egoDissolve: byId.ego,                        // HUD/crosshair fade
       network: byId.interconnected,                 // link-web alpha
@@ -190,5 +224,5 @@
     };
   }
 
-  return { SYSTEMS, CHAPTERS, LEVELS, LEVEL_THRESHOLDS, EFFECTS, createState, score, levelFor, chapterFor, record, normalizeSettings, emotionalState, glyphFor, effectIntensity, frameParams };
+  return { SYSTEMS, CHAPTERS, LEVELS, LEVEL_THRESHOLDS, EFFECTS, TRIGGERS, createState, score, levelFor, nextLevelInfo, chapterFor, record, normalizeSettings, emotionalState, glyphFor, effectIntensity, frameParams };
 });
